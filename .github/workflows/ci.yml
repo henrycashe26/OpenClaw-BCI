@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: pip install -e ".[dev,train]"
       - name: Run tests
-        run: python -m pytest tests/ -v
+        run: pytest -v
 
   typescript-tests:
     runs-on: ubuntu-latest
@@ -43,6 +43,9 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts
       - name: Stub openclaw peer dependency
-        run: mkdir -p node_modules/openclaw && echo '{"name":"openclaw","version":"0.1.0","main":"index.js"}' > node_modules/openclaw/package.json && echo 'export function definePluginEntry(e) { return e; }' > node_modules/openclaw/index.js
+        run: |
+          mkdir -p node_modules/openclaw
+          echo '{"name":"openclaw","version":"0.1.0","main":"index.js"}' > node_modules/openclaw/package.json
+          echo 'module.exports.definePluginEntry = function(e) { return e; };' > node_modules/openclaw/index.js
       - name: Run tests
         run: npm test
