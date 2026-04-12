@@ -45,7 +45,7 @@ This system connects a Galea BCI headset (via BrainFlow SDK) to the OpenClaw AI 
 |           OpenClaw Gateway (already exists)    |
 |           port 18789                          |
 |                                               |
-|  - Routes to LLM (Claude, GPT, Ollama, etc.) |
+|  - Routes to LLM (GPT, Ollama, etc.)          |
 |  - Loads BCI SKILL.md for interpretation      |
 |  - Normal message flow, memory, sessions      |
 +---------------------------------------------+

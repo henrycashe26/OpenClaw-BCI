@@ -44,3 +44,8 @@ Thumbs.db
 # Logs
 logs/
 *.log
+
+# Internal development files
+CLAUDE.md
+docs/high-level-changes.md
+docs/task-breakdown.md
