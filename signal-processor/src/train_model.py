@@ -206,14 +206,13 @@ def train_and_save(
         output_path: Path to save the joblib model file.
     """
     unique_labels = np.unique(labels)
-    print(f"Training samples: {len(labels)}")
-    print(f"Classes: {list(unique_labels)}")
-    print(f"Distribution: {dict(zip(*np.unique(labels, return_counts=True)))}")
-    print()
+    logger.info("Training samples: %d", len(labels))
+    logger.info("Classes: %s", list(unique_labels))
+    logger.info("Distribution: %s", dict(zip(*np.unique(labels, return_counts=True))))
 
     # If we have very few samples, use a smaller test split
     if len(labels) < 10:
-        print("WARNING: Very few samples. Using all data for training (no test split).")
+        logger.warning("Very few samples. Using all data for training (no test split).")
         X_train, y_train = features, labels
         X_test, y_test = features, labels
     else:
@@ -226,18 +225,17 @@ def train_and_save(
 
     y_pred = model.predict(X_test)
 
-    print(f"Accuracy: {accuracy_score(y_test, y_pred):.4f}")
-    print()
-    print("Confusion Matrix:")
-    print(confusion_matrix(y_test, y_pred, labels=model.classes_))
-    print()
-    print("Classification Report:")
-    print(classification_report(y_test, y_pred, labels=model.classes_, zero_division=0))
+    logger.info("Accuracy: %.4f", accuracy_score(y_test, y_pred))
+    logger.info("Confusion Matrix:\n%s", confusion_matrix(y_test, y_pred, labels=model.classes_))
+    logger.info(
+        "Classification Report:\n%s",
+        classification_report(y_test, y_pred, labels=model.classes_, zero_division=0),
+    )
 
     # Save model
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
     joblib.dump(model, output_path)
-    print(f"Model saved to {output_path}")
+    logger.info("Model saved to %s", output_path)
 
 
 def main() -> None:
