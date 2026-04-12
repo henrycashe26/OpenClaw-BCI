@@ -6,6 +6,14 @@ import os
 PORT: int = int(os.environ.get("BCI_PORT", "7680"))
 HOST: str = os.environ.get("BCI_HOST", "127.0.0.1")
 
+# CORS: comma-separated list of allowed origins. Default blocks cross-origin.
+# Set to "*" to allow any origin (only safe for localhost deployments).
+CORS_ORIGINS: list[str] = [
+    o.strip()
+    for o in os.environ.get("BCI_CORS_ORIGINS", "").split(",")
+    if o.strip()
+]
+
 # DSP
 SAMPLE_RATE: int = int(os.environ.get("BCI_SAMPLE_RATE", "250"))
 WINDOW_SIZE_MS: int = int(os.environ.get("BCI_WINDOW_SIZE_MS", "1000"))

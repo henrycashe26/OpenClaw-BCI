@@ -269,3 +269,52 @@ class TestDashboard:
         client, _ = self._make_full_app()
         resp = client.get("/dashboard")
         assert "/state" in resp.text
+
+
+class TestCors:
+    """Tests for CORS middleware configuration."""
+
+    def test_no_cors_headers_by_default(self):
+        """With no BCI_CORS_ORIGINS set, no CORS middleware is attached."""
+        import src.config as config
+
+        original_origins = config.CORS_ORIGINS
+        config.CORS_ORIGINS = []
+        try:
+            sm = StateManager()
+            sm.device_connected = True
+            app = create_app(synthetic=True, state_manager=sm)
+            client = TestClient(app)
+            resp = client.get(
+                "/state",
+                headers={"Origin": "http://evil.example.com"},
+            )
+            assert resp.status_code == 200
+            assert "access-control-allow-origin" not in {
+                k.lower() for k in resp.headers.keys()
+            }
+        finally:
+            config.CORS_ORIGINS = original_origins
+
+    def test_cors_headers_when_origin_configured(self):
+        """With BCI_CORS_ORIGINS set, CORS headers reflect allowed origins."""
+        import src.config as config
+
+        original_origins = config.CORS_ORIGINS
+        config.CORS_ORIGINS = ["http://localhost:3000"]
+        try:
+            sm = StateManager()
+            sm.device_connected = True
+            app = create_app(synthetic=True, state_manager=sm)
+            client = TestClient(app)
+            resp = client.get(
+                "/state",
+                headers={"Origin": "http://localhost:3000"},
+            )
+            assert resp.status_code == 200
+            assert (
+                resp.headers.get("access-control-allow-origin")
+                == "http://localhost:3000"
+            )
+        finally:
+            config.CORS_ORIGINS = original_origins

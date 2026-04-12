@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from . import config
@@ -138,6 +139,16 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    # CORS: locked down by default. Users can opt in via BCI_CORS_ORIGINS.
+    if config.CORS_ORIGINS:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=config.CORS_ORIGINS,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["*"],
+        )
 
     _dashboard_path = Path(__file__).parent / "dashboard.html"
 

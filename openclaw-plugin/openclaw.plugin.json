@@ -1,0 +1,39 @@
+{
+  "$schema": "https://docs.openclaw.ai/schemas/plugin.schema.json",
+  "id": "bci",
+  "name": "BCI Brain State",
+  "description": "Injects real-time brain state (focused, relaxed, stressed, drowsy, etc.) from an EEG headset into the LLM's context via the before_prompt_build hook. Supports pause detection (jaw clench, drowsiness, headset removal) and provides a bci.status tool for detailed inspection.",
+  "version": "0.1.0",
+  "author": "OpenClaw-BCI Contributors",
+  "license": "GPL-3.0-or-later",
+  "hooks": ["before_prompt_build"],
+  "tools": ["bci.status"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "BCI_STATE_SERVER_URL": {
+        "type": "string",
+        "format": "uri",
+        "default": "http://127.0.0.1:7680",
+        "description": "HTTP base URL of the BCI state server (the Python signal processor)."
+      },
+      "BCI_USE_WEBSOCKET": {
+        "type": "boolean",
+        "default": false,
+        "description": "Use persistent WebSocket streaming instead of per-turn HTTP polling for lower latency."
+      }
+    }
+  },
+  "uiHints": {
+    "BCI_STATE_SERVER_URL": {
+      "label": "State server URL",
+      "placeholder": "http://127.0.0.1:7680",
+      "sensitive": false
+    },
+    "BCI_USE_WEBSOCKET": {
+      "label": "Enable WebSocket streaming",
+      "sensitive": false
+    }
+  }
+}
