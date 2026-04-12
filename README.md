@@ -8,14 +8,17 @@ Connects Galea BCI hardware (via BrainFlow SDK) to the OpenClaw AI agent platfor
 
 ## Features
 
-- Real-time EEG signal acquisition via BrainFlow SDK (supports 200+ boards)
+- Real-time EEG signal acquisition via BrainFlow SDK (supports 200+ boards, see [docs/hardware.md](docs/hardware.md))
 - Synthetic board mode for development without hardware
 - Frequency-domain feature extraction (Welch's method band powers)
 - Heuristic and ML-based brain state classification (focused, relaxed, stressed, drowsy, meditative, active)
 - Pause detection via jaw clench, drowsiness, and headset removal signals
 - FastAPI HTTP server + optional WebSocket streaming
+- Real-time web dashboard at `/dashboard` (zero-dependency HTML)
 - Webhook notifications for state change events
 - Session recording and replay
+- CSV and EDF+ export for research-grade analysis
+- Docker container for easy deployment
 - OpenClaw plugin with `before_prompt_build` context injection
 - BCI SKILL.md for LLM brain state interpretation
 
@@ -37,6 +40,16 @@ See [docs/architecture.md](docs/architecture.md) for full details.
 
 ## Quick Start
 
+### Option A: Docker (fastest)
+
+```bash
+docker compose up --build
+# Signal processor now running on http://localhost:7680
+# Open http://localhost:7680/dashboard to see the live brain state
+```
+
+### Option B: Local install
+
 ```bash
 # 1. Start the signal processor (synthetic mode, no hardware needed)
 cd signal-processor
@@ -50,8 +63,21 @@ npm install
 
 # 3. Copy skill/SKILL.md to your OpenClaw skills directory
 
-# 4. Run the demo (optional)
+# 4. Open the dashboard or run the demo
+open http://localhost:7680/dashboard
 ./scripts/demo.sh
+```
+
+## Exporting Sessions
+
+Record a session, then export to CSV or EDF+ for analysis:
+
+```bash
+# CSV (no extra deps)
+python -m src.exporter session.jsonl --format csv --output session.csv
+
+# EDF+ (requires pip install ".[export]")
+python -m src.exporter session.jsonl --format edf --output session.edf
 ```
 
 ## Development

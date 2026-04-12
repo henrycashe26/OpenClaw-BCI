@@ -1,0 +1,25 @@
+# Ignore local development files in Docker build
+.git
+.gitignore
+.github
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+node_modules
+openclaw-plugin
+docs
+skill
+scripts
+schemas
+tests
+*.md
+Dockerfile
+docker-compose.yml
+.env
+.env.local
+CLAUDE.md

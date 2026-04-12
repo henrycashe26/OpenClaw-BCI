@@ -1,0 +1,19 @@
+services:
+  bci-signal-processor:
+    build: .
+    container_name: openclaw-bci-signal-processor
+    ports:
+      - "7680:7680"
+    environment:
+      BCI_HOST: 0.0.0.0
+      BCI_PORT: 7680
+      BCI_SAMPLE_RATE: 250
+      BCI_WINDOW_SIZE_MS: 1000
+      BCI_WINDOW_STEP_MS: 250
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7680/health').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

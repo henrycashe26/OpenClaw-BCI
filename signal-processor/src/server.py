@@ -1,19 +1,22 @@
 """FastAPI HTTP server for the BCI State Server.
 
 Endpoints:
-    GET  /state   - Returns current BCIState wrapped in state_response
-    GET  /health  - Returns server health status
-    WS   /ws      - WebSocket endpoint for real-time BCI state streaming
-    GET  /ws/info - WebSocket connection info for monitoring
+    GET  /state     - Returns current BCIState wrapped in state_response
+    GET  /health    - Returns server health status
+    GET  /dashboard - Real-time brain state visualization (HTML)
+    WS   /ws        - WebSocket endpoint for real-time BCI state streaming
+    GET  /ws/info   - WebSocket connection info for monitoring
 """
 
 import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
 
 from . import config
 from .brainflow_reader import BCIReader
@@ -135,6 +138,17 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    _dashboard_path = Path(__file__).parent / "dashboard.html"
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def get_dashboard() -> HTMLResponse:
+        """Serve the real-time brain state dashboard (static HTML)."""
+        try:
+            html = _dashboard_path.read_text(encoding="utf-8")
+        except OSError:
+            raise HTTPException(status_code=404, detail="Dashboard not found")
+        return HTMLResponse(content=html)
 
     @app.get("/state", response_model=StateResponse)
     def get_state() -> StateResponse:

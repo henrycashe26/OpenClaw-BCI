@@ -243,3 +243,29 @@ class TestLatency:
 
         assert resp.status_code == 200
         assert elapsed_ms < 50, f"GET /health took {elapsed_ms:.1f}ms (>50ms)"
+
+
+class TestDashboard:
+    """Tests for GET /dashboard endpoint (real-time visualization)."""
+
+    def _make_full_app(self):
+        sm = StateManager()
+        sm.device_connected = True
+        app = create_app(synthetic=True, state_manager=sm)
+        return TestClient(app), sm
+
+    def test_dashboard_returns_html(self):
+        client, _ = self._make_full_app()
+        resp = client.get("/dashboard")
+        assert resp.status_code == 200
+        assert "text/html" in resp.headers.get("content-type", "")
+
+    def test_dashboard_has_expected_title(self):
+        client, _ = self._make_full_app()
+        resp = client.get("/dashboard")
+        assert "OpenClaw-BCI Dashboard" in resp.text
+
+    def test_dashboard_references_state_endpoint(self):
+        client, _ = self._make_full_app()
+        resp = client.get("/dashboard")
+        assert "/state" in resp.text
