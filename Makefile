@@ -1,8 +1,11 @@
-.PHONY: install test run-synthetic test-python test-plugin build-plugin clean train
+.PHONY: install install-all test run-synthetic test-python test-plugin build-plugin clean train
 
 # Python signal processor
 install:
 	cd signal-processor && pip install -e ".[dev]"
+
+install-all:
+	cd signal-processor && pip install -e ".[dev,train]"
 
 test-python:
 	cd signal-processor && python -m pytest tests/ -v
