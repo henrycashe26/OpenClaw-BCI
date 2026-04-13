@@ -39,7 +39,7 @@ cd ../openclaw-plugin && npm install
 
 | Command            | What it does                                      |
 | ------------------ | ------------------------------------------------- |
-| `make test`        | Runs all 180 tests across both Python and TypeScript (12 test modules) |
+| `make test`        | Runs all 481 tests across both Python and TypeScript (454 Python across 32 modules + 27 TypeScript) |
 | `make test-python` | Runs only the Python signal-processor tests       |
 | `make test-plugin` | Runs only the TypeScript OpenClaw plugin tests (vitest) |
 

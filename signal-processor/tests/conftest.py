@@ -1,6 +1,14 @@
 """Shared pytest fixtures for the signal processor test suite.
 
 Fixtures defined here are available to every test file without import.
+
+Convention for new tests
+------------------------
+Prefer using the `make_bci_state` fixture (or importing `_make_bci_state`
+from this module) over defining your own `_make_state` / `_sample_bci_state`
+local helper. Several older test files ship their own variants; those
+are historical and will be consolidated incrementally. When you add a
+new test module, start from the canonical helper here.
 """
 
 import time
@@ -19,7 +27,10 @@ def _make_bci_state(
 ) -> dict:
     """Build a minimal valid BCIState dict for tests.
 
-    Kept as a helper (not a fixture) so tests can call it with arguments.
+    This is the canonical test helper. It matches the contract produced
+    by `brainflow_reader.py` in production: `band_powers` is always
+    present, `scores` has attention/relaxation/cognitive_load. Use this
+    over ad-hoc local helpers in new tests.
     """
     return {
         "timestamp_unix_ms": int(time.time() * 1000),

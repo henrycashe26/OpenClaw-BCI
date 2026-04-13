@@ -13,7 +13,7 @@ What does this PR change? Why?
 
 ## Checklist
 
-- [ ] `make test` passes locally (all 198+ tests)
+- [ ] `make test` passes locally (all 481+ tests)
 - [ ] New code has tests covering it
 - [ ] Docstrings / type hints added for new Python code
 - [ ] Updated CHANGELOG.md (under `[Unreleased]`)
