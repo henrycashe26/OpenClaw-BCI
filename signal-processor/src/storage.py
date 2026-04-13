@@ -73,6 +73,54 @@ def _now_ms() -> int:
     return int(time.time() * 1000)
 
 
+def _detect_peaks_and_trough(
+    hours: list[dict],
+    min_prominence: float = 0.1,
+) -> tuple[list[dict], dict | None]:
+    """Find local maxima and global minimum of a focus curve.
+
+    A bucket is a peak if its mean is strictly greater than both neighbours
+    AND exceeds the global minimum by `min_prominence`. Only considers
+    buckets that have at least one sample.
+
+    Returns a tuple `(peaks, trough)` where `peaks` is a list of
+    `{hour, attention_mean}` dicts and `trough` is a single such dict or
+    None if there are no samples.
+    """
+    filled = [h for h in hours if h["attention_mean"] is not None]
+    if not filled:
+        return [], None
+
+    values = [h["attention_mean"] for h in filled]
+    global_min = min(values)
+
+    peaks = []
+    for idx, bucket in enumerate(filled):
+        prev_val = filled[idx - 1]["attention_mean"] if idx > 0 else float("-inf")
+        next_val = (
+            filled[idx + 1]["attention_mean"]
+            if idx + 1 < len(filled)
+            else float("-inf")
+        )
+        if (
+            bucket["attention_mean"] > prev_val
+            and bucket["attention_mean"] > next_val
+            and bucket["attention_mean"] - global_min >= min_prominence
+        ):
+            peaks.append({
+                "hour": bucket["hour"],
+                "attention_mean": bucket["attention_mean"],
+            })
+
+    trough_bucket = min(filled, key=lambda b: b["attention_mean"])
+    trough = {
+        "hour": trough_bucket["hour"],
+        "attention_mean": trough_bucket["attention_mean"],
+    }
+
+    return peaks, trough
+
+
 class Storage:
     """SQLite-backed persistence for BCI data.
 
@@ -421,6 +469,66 @@ class Storage:
                 "sample_count": len(rows),
             },
             "buckets": bucket_list,
+        }
+
+    def focus_curve(
+        self,
+        days: int = 7,
+        anchor_ms: int | None = None,
+    ) -> dict[str, Any]:
+        """Compute a 24-hour focus curve averaged across the last N days.
+
+        Returns 24 hourly buckets (hour-of-day in UTC) with mean attention
+        and sample count, plus detected peaks and trough of the curve.
+
+        Args:
+            days: Lookback window in days.
+            anchor_ms: Reference "now" timestamp - samples before
+                `anchor_ms - days*86400000` are ignored. Defaults to
+                `_now_ms()` so callers normally don't need to set it.
+        """
+        if anchor_ms is None:
+            anchor_ms = _now_ms()
+        window_ms = days * 86_400_000
+        from_ms = anchor_ms - window_ms
+
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT timestamp_ms, attention FROM state_samples "
+                "WHERE timestamp_ms >= ? AND timestamp_ms <= ? "
+                "AND attention IS NOT NULL",
+                (from_ms, anchor_ms),
+            ).fetchall()
+
+        # Bucket by UTC hour-of-day.
+        buckets: list[list[float]] = [[] for _ in range(24)]
+        for row in rows:
+            hour = (row["timestamp_ms"] // 3_600_000) % 24
+            buckets[int(hour)].append(row["attention"])
+
+        hours = []
+        for hour, values in enumerate(buckets):
+            if values:
+                hours.append({
+                    "hour": hour,
+                    "attention_mean": sum(values) / len(values),
+                    "n_samples": len(values),
+                })
+            else:
+                hours.append({
+                    "hour": hour,
+                    "attention_mean": None,
+                    "n_samples": 0,
+                })
+
+        peaks, trough = _detect_peaks_and_trough(hours)
+
+        return {
+            "days": days,
+            "anchor_ms": anchor_ms,
+            "hours": hours,
+            "peaks": peaks,
+            "trough": trough,
         }
 
     # ─── Calibration baselines ───────────────────────────────────────────────

@@ -205,6 +205,14 @@ def create_app(
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
 
+    @app.get("/metrics/focus-curve")
+    def get_focus_curve(days: int = 7) -> dict:
+        """Return a 24-hour focus curve averaged across the last `days` days."""
+        storage_ = _require_storage()
+        if days < 1:
+            raise HTTPException(status_code=400, detail="days must be >= 1")
+        return storage_.focus_curve(days=days)
+
     # ─── Session metadata + event annotation API ────────────────────────
 
     def _require_storage() -> Storage:
