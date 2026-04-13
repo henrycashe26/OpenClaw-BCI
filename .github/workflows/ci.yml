@@ -16,7 +16,7 @@ jobs:
       run:
         working-directory: signal-processor
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
@@ -39,7 +39,7 @@ jobs:
       run:
         working-directory: signal-processor
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -57,7 +57,7 @@ jobs:
       run:
         working-directory: signal-processor
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -79,7 +79,7 @@ jobs:
       run:
         working-directory: openclaw-plugin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Set up Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
