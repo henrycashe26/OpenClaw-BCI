@@ -28,6 +28,43 @@ class EventInput(BaseModel):
     event_type: str = Field(min_length=1, max_length=64)
     payload: dict | None = None
 
+
+class ComplexityInput(BaseModel):
+    """Request body for POST /analyze/complexity."""
+
+    data: list[list[float]]
+    sample_rate: int = Field(default=250, gt=0)
+
+
+class ConnectivityInput(BaseModel):
+    """Request body for POST /analyze/connectivity."""
+
+    data: list[list[float]]
+    sample_rate: int = Field(default=250, gt=0)
+    channel_names: list[str]
+
+
+class MicrostatesInput(BaseModel):
+    """Request body for POST /analyze/microstates."""
+
+    data: list[list[float]]
+    k: int = Field(default=4, ge=1, le=8)
+
+
+class IcaInput(BaseModel):
+    """Request body for POST /preprocess/ica."""
+
+    data: list[list[float]]
+    n_components: int = Field(default=3, ge=1)
+    kurtosis_threshold: float = Field(default=5.0, gt=0)
+
+
+class AsrInput(BaseModel):
+    """Request body for POST /preprocess/asr."""
+
+    data: list[list[float]]
+    cutoff: float = Field(default=5.0, gt=0)
+
 from . import config
 from .brainflow_reader import BCIReader
 from .calibration import (
@@ -365,6 +402,100 @@ def create_app(
             "event_type": event.event_type,
             "timestamp_unix_ms": event.timestamp_unix_ms,
         }
+
+    # ─── On-demand DSP analysis (Phase 3 modules) ──────────────────────
+    #
+    # These endpoints expose the research-grade DSP modules
+    # (complexity, connectivity, microstates, ICA, ASR) as POST endpoints
+    # that accept a raw EEG window and return the analysis result. They
+    # are NOT in the acquisition hot path - call them explicitly when
+    # you need them.
+
+    @app.post("/analyze/complexity")
+    def analyze_complexity(body: ComplexityInput) -> dict:
+        """Compute sample entropy, Hurst exponent, and Lempel-Ziv complexity."""
+        import numpy as np
+
+        from .complexity import compute_complexity_profile
+
+        data = np.array(body.data, dtype=np.float64)
+        if data.size == 0:
+            raise HTTPException(status_code=400, detail="data must be non-empty")
+        return compute_complexity_profile(data)
+
+    @app.post("/analyze/connectivity")
+    def analyze_connectivity(body: ConnectivityInput) -> dict:
+        """Compute coherence and PLV across standard 10-20 network pairs."""
+        import numpy as np
+
+        from .connectivity import compute_connectivity_profile
+
+        data = np.array(body.data, dtype=np.float64)
+        if data.ndim != 2 or data.size == 0:
+            raise HTTPException(status_code=400, detail="data must be a non-empty 2D array")
+        if data.shape[0] != len(body.channel_names):
+            raise HTTPException(
+                status_code=400,
+                detail=f"channel_names length ({len(body.channel_names)}) "
+                f"does not match data channels ({data.shape[0]})",
+            )
+        profile = compute_connectivity_profile(
+            data, body.channel_names, body.sample_rate
+        )
+        return {"profile": profile}
+
+    @app.post("/analyze/microstates")
+    def analyze_microstates(body: MicrostatesInput) -> dict:
+        """Fit k-means microstates on topographies and return the summary."""
+        import numpy as np
+
+        from .microstates import MicrostateAnalyzer
+
+        data = np.array(body.data, dtype=np.float64)
+        try:
+            analyzer = MicrostateAnalyzer(k=body.k)
+            analyzer.fit(data)
+            return analyzer.summarize(data)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.post("/preprocess/ica")
+    def preprocess_ica(body: IcaInput) -> dict:
+        """Fit ICA on the input and return the cleaned reconstruction."""
+        import numpy as np
+
+        from .preprocessing import ICADenoiser
+
+        data = np.array(body.data, dtype=np.float64)
+        try:
+            denoiser = ICADenoiser(
+                n_components=body.n_components,
+                kurtosis_threshold=body.kurtosis_threshold,
+            )
+            denoiser.fit(data)
+            cleaned = denoiser.transform(data)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {
+            "cleaned": cleaned.tolist(),
+            "bad_components": denoiser.bad_components,
+        }
+
+    @app.post("/preprocess/asr")
+    def preprocess_asr(body: AsrInput) -> dict:
+        """Fit ASR on the input (treated as baseline) and return cleaned signal."""
+        import numpy as np
+
+        from .preprocessing import ASRDenoiser
+
+        data = np.array(body.data, dtype=np.float64)
+        try:
+            denoiser = ASRDenoiser(cutoff=body.cutoff)
+            denoiser.fit(data)
+            cleaned = denoiser.transform(data)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"cleaned": cleaned.tolist()}
 
     @app.get("/dashboard", response_class=HTMLResponse)
     def get_dashboard() -> HTMLResponse:
