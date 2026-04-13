@@ -188,6 +188,23 @@ def create_app(
             "sample_count": snap.sample_count,
         }
 
+    # ─── Temporal comparison ─────────────────────────────────────────────
+
+    @app.get("/metrics/compare")
+    def get_metrics_compare(
+        from_ms: int,
+        to_ms: int,
+        group_by: str = "day",
+    ) -> dict:
+        """Return aggregated metrics + bucketed history for a time range."""
+        storage_ = _require_storage()
+        try:
+            return storage_.aggregate_by_range(
+                from_ms=from_ms, to_ms=to_ms, group_by=group_by
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
     # ─── Session metadata + event annotation API ────────────────────────
 
     def _require_storage() -> Storage:

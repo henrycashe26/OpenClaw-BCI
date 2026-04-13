@@ -312,6 +312,117 @@ class Storage:
             for row in rows
         ]
 
+    # ─── Temporal aggregation ────────────────────────────────────────────────
+
+    # Bucket sizes in milliseconds for each supported group_by value.
+    _BUCKET_MS = {
+        "hour": 3_600_000,
+        "day": 86_400_000,
+        "week": 86_400_000 * 7,
+        "month": 86_400_000 * 30,
+    }
+
+    def aggregate_by_range(
+        self,
+        from_ms: int,
+        to_ms: int,
+        group_by: str = "day",
+    ) -> dict[str, Any]:
+        """Aggregate state samples across all sessions in [from_ms, to_ms].
+
+        Returns a dict with an overall metrics summary and a list of
+        time-bucketed mini-summaries, suitable for "compare this week to
+        last week" style queries.
+
+        Args:
+            from_ms: Inclusive start of the time range.
+            to_ms: Inclusive end of the time range.
+            group_by: Bucket resolution - one of "hour", "day", "week", "month".
+
+        Raises:
+            ValueError: if group_by is not a supported value.
+        """
+        if group_by not in self._BUCKET_MS:
+            raise ValueError(
+                f"Unsupported group_by: {group_by!r}. "
+                f"Valid: {sorted(self._BUCKET_MS)}"
+            )
+        bucket_ms = self._BUCKET_MS[group_by]
+
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT timestamp_ms, attention, cognitive_load, relaxation, "
+                "signal_quality FROM state_samples "
+                "WHERE timestamp_ms >= ? AND timestamp_ms <= ? "
+                "ORDER BY timestamp_ms ASC",
+                (from_ms, to_ms),
+            ).fetchall()
+
+        def _mean(values: list[float]) -> float:
+            clean = [v for v in values if v is not None]
+            return sum(clean) / len(clean) if clean else 0.0
+
+        if not rows:
+            return {
+                "range": {"from_ms": from_ms, "to_ms": to_ms},
+                "group_by": group_by,
+                "metrics": {
+                    "attention_mean": 0.0,
+                    "cognitive_load_mean": 0.0,
+                    "relaxation_mean": 0.0,
+                    "signal_quality_mean": 0.0,
+                    "trend": 0.0,
+                    "sample_count": 0,
+                },
+                "buckets": [],
+            }
+
+        attentions = [r["attention"] for r in rows]
+        cognitive_loads = [r["cognitive_load"] for r in rows]
+        relaxations = [r["relaxation"] for r in rows]
+        signal_qualities = [r["signal_quality"] for r in rows]
+
+        # Trend: first half mean vs second half mean for attention.
+        # Positive = improving, negative = declining.
+        half = len(rows) // 2
+        trend = 0.0
+        if half > 0:
+            first_half_mean = _mean(attentions[:half])
+            second_half_mean = _mean(attentions[half:])
+            trend = second_half_mean - first_half_mean
+
+        # Bucket rows by floor(timestamp / bucket_ms)
+        buckets: dict[int, list] = {}
+        for row in rows:
+            bucket_start = (row["timestamp_ms"] // bucket_ms) * bucket_ms
+            buckets.setdefault(bucket_start, []).append(row)
+
+        bucket_list = []
+        for bucket_start in sorted(buckets.keys()):
+            bucket_rows = buckets[bucket_start]
+            bucket_list.append({
+                "bucket_start_ms": bucket_start,
+                "attention_mean": _mean([r["attention"] for r in bucket_rows]),
+                "cognitive_load_mean": _mean(
+                    [r["cognitive_load"] for r in bucket_rows]
+                ),
+                "sample_count": len(bucket_rows),
+            })
+
+        return {
+            "range": {"from_ms": from_ms, "to_ms": to_ms},
+            "group_by": group_by,
+            "metrics": {
+                "attention_mean": _mean(attentions),
+                "cognitive_load_mean": _mean(cognitive_loads),
+                "relaxation_mean": _mean(relaxations),
+                "signal_quality_mean": _mean(signal_qualities),
+                "trend": trend,
+                "sample_count": len(rows),
+            },
+            "buckets": bucket_list,
+        }
+
     # ─── Calibration baselines ───────────────────────────────────────────────
 
     def save_baseline(
