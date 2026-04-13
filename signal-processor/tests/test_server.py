@@ -271,6 +271,53 @@ class TestDashboard:
         assert "/state" in resp.text
 
 
+class TestTrendEndpoint:
+    """Tests for GET /trend which exposes the rolling trend tracker."""
+
+    def _make_full_app(self):
+        sm = StateManager()
+        sm.device_connected = True
+        app = create_app(synthetic=True, state_manager=sm)
+        return TestClient(app), sm
+
+    def test_trend_empty_before_any_updates(self):
+        client, _ = self._make_full_app()
+        resp = client.get("/trend")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["sample_count"] == 0
+        assert data["fatigue_trend"] == "stable"
+        assert data["fatigue_score"] == 0.0
+
+    def test_trend_reflects_state_updates(self):
+        client, sm = self._make_full_app()
+        state = _sample_bci_state()
+        sm.update_state(state)
+        resp = client.get("/trend")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["sample_count"] >= 1
+        assert 0.0 <= data["fatigue_score"] <= 1.0
+        assert data["fatigue_trend"] in {"improving", "stable", "worsening"}
+
+    def test_trend_has_expected_fields(self):
+        client, sm = self._make_full_app()
+        sm.update_state(_sample_bci_state())
+        resp = client.get("/trend")
+        data = resp.json()
+        for key in (
+            "attention_avg_1m",
+            "attention_avg_10m",
+            "cognitive_load_avg_1m",
+            "cognitive_load_avg_10m",
+            "cognitive_load_avg_1h",
+            "fatigue_score",
+            "fatigue_trend",
+            "sample_count",
+        ):
+            assert key in data
+
+
 class TestCors:
     """Tests for CORS middleware configuration."""
 

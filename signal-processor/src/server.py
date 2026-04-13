@@ -33,6 +33,7 @@ from .pause_detector import PauseDetector
 from .recorder import SessionRecorder
 from .replayer import SessionReplayer
 from .state_manager import StateManager
+from .trend_tracker import TrendTracker
 from .webhook_manager import WebhookManager
 from .ws_manager import WebSocketManager
 
@@ -46,6 +47,7 @@ _recorder: SessionRecorder | None = None
 _webhook_manager: WebhookManager | None = None
 _ws_manager: WebSocketManager | None = None
 _pause_detector: PauseDetector | None = None
+_trend_tracker: TrendTracker | None = None
 _start_time: float = 0.0
 
 
@@ -68,17 +70,20 @@ def create_app(
     Returns:
         Configured FastAPI app instance.
     """
-    global _state_manager, _reader, _replayer, _recorder, _webhook_manager, _ws_manager, _pause_detector, _start_time
+    global _state_manager, _reader, _replayer, _recorder, _webhook_manager, _ws_manager, _pause_detector, _trend_tracker, _start_time
 
     _webhook_manager = WebhookManager()
     _ws_manager = WebSocketManager()
     _pause_detector = PauseDetector()
+    _trend_tracker = TrendTracker()
 
     def _on_state_change(old_state, new_state):
         _webhook_manager.check_and_fire(old_state, new_state)
 
     def _on_state_update(state):
-        """Broadcast every state update to WebSocket clients."""
+        """Broadcast every state update to WebSocket clients and feed the trend tracker."""
+        if _trend_tracker is not None:
+            _trend_tracker.update(state)
         if _ws_manager is not None and _ws_manager.connection_count > 0:
             try:
                 loop = asyncio.get_running_loop()
@@ -151,6 +156,23 @@ def create_app(
         )
 
     _dashboard_path = Path(__file__).parent / "dashboard.html"
+
+    @app.get("/trend")
+    def get_trend() -> dict:
+        """Return rolling-window brain state trends and cumulative fatigue."""
+        if _trend_tracker is None:
+            raise HTTPException(status_code=503, detail="Trend tracker not initialized")
+        snap = _trend_tracker.get_trend()
+        return {
+            "attention_avg_1m": snap.attention_avg_1m,
+            "attention_avg_10m": snap.attention_avg_10m,
+            "cognitive_load_avg_1m": snap.cognitive_load_avg_1m,
+            "cognitive_load_avg_10m": snap.cognitive_load_avg_10m,
+            "cognitive_load_avg_1h": snap.cognitive_load_avg_1h,
+            "fatigue_score": snap.fatigue_score,
+            "fatigue_trend": snap.fatigue_trend,
+            "sample_count": snap.sample_count,
+        }
 
     @app.get("/dashboard", response_class=HTMLResponse)
     def get_dashboard() -> HTMLResponse:
