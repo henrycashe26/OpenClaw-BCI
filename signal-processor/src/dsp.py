@@ -99,6 +99,79 @@ def compute_relaxation(band_powers: dict[str, float]) -> float:
     return float(np.clip(score, 0.0, 1.0))
 
 
+def _morlet_wavelet(
+    freq_hz: float, sample_rate: int, n_cycles: float = 5.0, duration_s: float = 1.0
+) -> np.ndarray:
+    """Create a complex Morlet wavelet at the given centre frequency.
+
+    A Morlet wavelet is a sinusoid windowed by a Gaussian envelope. The
+    `n_cycles` parameter controls the trade-off between time and frequency
+    resolution: more cycles = better frequency localisation, worse time
+    localisation.
+
+    Returns a complex numpy array sampled at `sample_rate` over
+    `duration_s` seconds, centred on t=0.
+    """
+    t = np.arange(-duration_s / 2, duration_s / 2, 1 / sample_rate)
+    sigma = n_cycles / (2 * np.pi * freq_hz)
+    envelope = np.exp(-(t ** 2) / (2 * sigma ** 2))
+    oscillation = np.exp(1j * 2 * np.pi * freq_hz * t)
+    wavelet = envelope * oscillation
+    # Normalise so the wavelet has unit L2 norm
+    norm = np.sqrt(np.sum(np.abs(wavelet) ** 2))
+    if norm > 0:
+        wavelet = wavelet / norm
+    return wavelet
+
+
+def compute_band_powers_wavelet(
+    data: np.ndarray, sample_rate: int = config.SAMPLE_RATE
+) -> dict[str, float]:
+    """Compute band powers via Morlet wavelet convolution.
+
+    Alternative to `compute_band_powers` (Welch's method) with better
+    temporal resolution for transient events. Uses a complex Morlet
+    wavelet at the centre frequency of each band and averages the
+    squared envelope across the signal. Per-channel results are averaged
+    when given 2D input.
+
+    Args:
+        data: 1D array of samples or 2D array (channels, samples).
+        sample_rate: Sampling rate in Hz.
+
+    Returns:
+        Dict with keys delta/theta/alpha/beta/gamma, values in uV^2.
+    """
+    if data.size == 0:
+        return {band: 0.0 for band in BANDS}
+    if data.ndim == 1:
+        data = data.reshape(1, -1)
+
+    result: dict[str, float] = {}
+    for band, (low, high) in BANDS.items():
+        center_freq = (low + high) / 2.0
+        # Use a wavelet duration that comfortably holds 5 cycles of the
+        # lowest in-band frequency.
+        duration_s = max(1.0, 5.0 / low)
+        wavelet = _morlet_wavelet(center_freq, sample_rate, duration_s=duration_s)
+
+        powers: list[float] = []
+        for ch in range(data.shape[0]):
+            channel = data[ch]
+            if not np.all(np.isfinite(channel)):
+                continue
+            if channel.size < 4:
+                continue
+            convolved = np.convolve(channel, wavelet, mode="same")
+            power = float(np.mean(np.abs(convolved) ** 2))
+            if np.isfinite(power):
+                powers.append(power)
+
+        result[band] = float(np.mean(powers)) if powers else 0.0
+
+    return result
+
+
 def compute_valence(
     band_powers: dict[str, float],
     channel_laterality: dict[str, float] | None = None,
