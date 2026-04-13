@@ -19,7 +19,17 @@ cd signal-processor && pip install -e ".[dev,train]"
 
 # Install the TypeScript OpenClaw plugin
 cd ../openclaw-plugin && npm install
+
+# (Optional but recommended) install git pre-commit hooks
+# so ruff + prettier + trailing whitespace checks run before every commit.
+cd ..
+pip install pre-commit
+pre-commit install
 ```
+
+If you skip the pre-commit install step, CI's lint job may fail on
+issues that would have been caught locally. Rerun `pre-commit install`
+any time a new `.pre-commit-config.yaml` hook is added.
 
 ## Development Workflow
 
@@ -44,6 +54,26 @@ cd ../openclaw-plugin && npm install
 | `make test-plugin` | Runs only the TypeScript OpenClaw plugin tests (vitest) |
 
 Run the full suite before submitting a PR. If you changed only one component, running its individual test command during development is fine, but always run `make test` before pushing.
+
+### Test markers
+
+Python tests are organised with pytest markers so slow or environment-dependent tests can be skipped:
+
+- **unit tests** (default) - fast, no I/O, no threading beyond mocks. Always run in CI.
+- **`@pytest.mark.integration`** - end-to-end tests that start a real synthetic BrainFlow board. Slower. Still run in CI but excluded from benchmark runs.
+- **`@pytest.mark.benchmark`** - performance benchmarks using `pytest-benchmark`. Excluded from CI by default (`pytest -m "not benchmark"`) so they don't slow the build.
+
+To run everything including benchmarks:
+
+```bash
+cd signal-processor && python -m pytest tests/
+```
+
+To skip integration and benchmarks during fast local iteration:
+
+```bash
+cd signal-processor && python -m pytest tests/ -m "not integration and not benchmark"
+```
 
 ## Code Style
 
