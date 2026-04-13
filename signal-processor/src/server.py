@@ -30,6 +30,7 @@ class EventInput(BaseModel):
 
 from . import config
 from .brainflow_reader import BCIReader
+from .calibration import CalibrationSession, VALID_PHASES, compute_baseline
 from .classifier import Classifier
 from .models import (
     BCIStateModel,
@@ -59,6 +60,7 @@ _ws_manager: WebSocketManager | None = None
 _pause_detector: PauseDetector | None = None
 _trend_tracker: TrendTracker | None = None
 _storage: Storage | None = None
+_calibration_sessions: dict[str, CalibrationSession] = {}
 _start_time: float = 0.0
 
 
@@ -94,9 +96,11 @@ def create_app(
         _webhook_manager.check_and_fire(old_state, new_state)
 
     def _on_state_update(state):
-        """Broadcast every state update to WebSocket clients and feed the trend tracker."""
+        """Broadcast every state update to WebSocket clients, feed the trend tracker, and fan out to any active calibration sessions."""
         if _trend_tracker is not None:
             _trend_tracker.update(state)
+        for cal_session in list(_calibration_sessions.values()):
+            cal_session.record(state)
         if _ws_manager is not None and _ws_manager.connection_count > 0:
             try:
                 loop = asyncio.get_running_loop()
@@ -212,6 +216,63 @@ def create_app(
         if days < 1:
             raise HTTPException(status_code=400, detail="days must be >= 1")
         return storage_.focus_curve(days=days)
+
+    # ─── Calibration workflow ────────────────────────────────────────────
+
+    @app.post("/calibration/start")
+    def calibration_start(body: dict) -> dict:
+        _require_storage()
+        user_id = body.get("user_id")
+        if not user_id:
+            raise HTTPException(status_code=400, detail="user_id is required")
+        session = CalibrationSession(user_id=user_id)
+        _calibration_sessions[user_id] = session
+        return {"user_id": user_id, "current_phase": None}
+
+    @app.post("/calibration/phase")
+    def calibration_phase(body: dict) -> dict:
+        _require_storage()
+        user_id = body.get("user_id")
+        phase = body.get("phase")
+        if not user_id:
+            raise HTTPException(status_code=400, detail="user_id is required")
+        cal_session = _calibration_sessions.get(user_id)
+        if cal_session is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No active calibration session for user {user_id}",
+            )
+        try:
+            cal_session.start_phase(phase)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"user_id": user_id, "current_phase": phase}
+
+    @app.post("/calibration/finish")
+    def calibration_finish(body: dict) -> dict:
+        storage_ = _require_storage()
+        user_id = body.get("user_id")
+        if not user_id:
+            raise HTTPException(status_code=400, detail="user_id is required")
+        cal_session = _calibration_sessions.pop(user_id, None)
+        if cal_session is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No active calibration session for user {user_id}",
+            )
+        baseline = compute_baseline(cal_session)
+        storage_.save_baseline(user_id, baseline)
+        return {"user_id": user_id, "thresholds": baseline}
+
+    @app.get("/calibration/{user_id}")
+    def calibration_get(user_id: str) -> dict:
+        storage_ = _require_storage()
+        baseline = storage_.get_baseline(user_id)
+        if baseline is None:
+            raise HTTPException(
+                status_code=404, detail=f"No baseline for user {user_id}"
+            )
+        return baseline
 
     # ─── Session metadata + event annotation API ────────────────────────
 
