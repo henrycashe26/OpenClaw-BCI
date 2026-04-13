@@ -1,0 +1,342 @@
+"""SQLite persistence layer for BCI sessions, samples, events, and baselines.
+
+Single-file module by design (Karpathy guideline: don't split until it hurts).
+Covers the five tables needed for Phase 2 roadmap items: sessions, state
+samples, events, metadata, and calibration baselines. Thread-safe via a
+single lock around all write operations - SQLite in WAL mode handles
+concurrent reads natively.
+
+Opt-in via `BCI_ENABLE_PERSISTENCE=true` (plumbed elsewhere). The module
+itself is usable standalone with any path, including ``:memory:``.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+from typing import Any
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_version (
+    version INTEGER PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    session_id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    started_at_ms INTEGER NOT NULL,
+    ended_at_ms INTEGER,
+    metadata_json TEXT
+);
+
+CREATE TABLE IF NOT EXISTS state_samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    timestamp_ms INTEGER NOT NULL,
+    primary_state TEXT,
+    attention REAL,
+    relaxation REAL,
+    cognitive_load REAL,
+    signal_quality REAL,
+    band_powers_json TEXT,
+    FOREIGN KEY (session_id) REFERENCES sessions(session_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_state_samples_session_time
+    ON state_samples(session_id, timestamp_ms);
+
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    timestamp_ms INTEGER NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_json TEXT,
+    FOREIGN KEY (session_id) REFERENCES sessions(session_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_session_time
+    ON events(session_id, timestamp_ms);
+
+CREATE TABLE IF NOT EXISTS calibration_baselines (
+    user_id TEXT PRIMARY KEY,
+    created_at_ms INTEGER NOT NULL,
+    thresholds_json TEXT NOT NULL
+);
+"""
+
+_CURRENT_VERSION = 1
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+class Storage:
+    """SQLite-backed persistence for BCI data.
+
+    Args:
+        db_path: Path to the SQLite file, or ``:memory:`` for an in-memory DB.
+    """
+
+    def __init__(self, db_path: str) -> None:
+        self._db_path = db_path
+        self._lock = threading.Lock()
+        # check_same_thread=False because we serialise access ourselves
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        if db_path != ":memory:":
+            # WAL mode enables concurrent readers with one writer. Not
+            # meaningful for in-memory DBs.
+            self._conn.execute("PRAGMA journal_mode = WAL")
+        self._init_schema()
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            self._conn.executescript(_SCHEMA)
+            cur = self._conn.execute(
+                "SELECT version FROM schema_version ORDER BY version DESC LIMIT 1"
+            )
+            row = cur.fetchone()
+            if row is None:
+                self._conn.execute(
+                    "INSERT INTO schema_version (version) VALUES (?)",
+                    (_CURRENT_VERSION,),
+                )
+            self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    # ─── Sessions ────────────────────────────────────────────────────────────
+
+    def create_session(
+        self,
+        session_id: str,
+        device_id: str,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        """Insert a new session row. Idempotent on session_id (REPLACE)."""
+        metadata_json = json.dumps(metadata) if metadata else None
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO sessions "
+                "(session_id, device_id, started_at_ms, ended_at_ms, metadata_json) "
+                "VALUES (?, ?, ?, NULL, ?)",
+                (session_id, device_id, _now_ms(), metadata_json),
+            )
+            self._conn.commit()
+
+    def end_session(self, session_id: str) -> None:
+        """Mark a session as ended by stamping ended_at_ms."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE sessions SET ended_at_ms = ? WHERE session_id = ?",
+                (_now_ms(), session_id),
+            )
+            self._conn.commit()
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT session_id, device_id, started_at_ms, ended_at_ms, metadata_json "
+                "FROM sessions WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "session_id": row["session_id"],
+            "device_id": row["device_id"],
+            "started_at_ms": row["started_at_ms"],
+            "ended_at_ms": row["ended_at_ms"],
+            "metadata": json.loads(row["metadata_json"]) if row["metadata_json"] else None,
+        }
+
+    def update_session_metadata(
+        self, session_id: str, metadata: dict[str, Any]
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE sessions SET metadata_json = ? WHERE session_id = ?",
+                (json.dumps(metadata), session_id),
+            )
+            self._conn.commit()
+
+    def drop_session(self, session_id: str) -> None:
+        """Delete a session and all its samples and events."""
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM state_samples WHERE session_id = ?", (session_id,)
+            )
+            self._conn.execute(
+                "DELETE FROM events WHERE session_id = ?", (session_id,)
+            )
+            self._conn.execute(
+                "DELETE FROM sessions WHERE session_id = ?", (session_id,)
+            )
+            self._conn.commit()
+
+    # ─── State samples ───────────────────────────────────────────────────────
+
+    def insert_state_sample(
+        self, session_id: str, bci_state: dict[str, Any]
+    ) -> None:
+        """Persist one BCIState dict as a row in state_samples."""
+        timestamp_ms = int(bci_state.get("timestamp_unix_ms") or _now_ms())
+        state = bci_state.get("state") or {}
+        scores = bci_state.get("scores") or {}
+        band_powers = bci_state.get("band_powers")
+        band_powers_json = json.dumps(band_powers) if band_powers else None
+
+        def _maybe_float(value: Any) -> float | None:
+            if value is None:
+                return None
+            return float(value)
+
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO state_samples "
+                "(session_id, timestamp_ms, primary_state, attention, relaxation, "
+                "cognitive_load, signal_quality, band_powers_json) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    session_id,
+                    timestamp_ms,
+                    state.get("primary"),
+                    _maybe_float(scores.get("attention")),
+                    _maybe_float(scores.get("relaxation")),
+                    _maybe_float(scores.get("cognitive_load")),
+                    _maybe_float(bci_state.get("signal_quality")),
+                    band_powers_json,
+                ),
+            )
+            self._conn.commit()
+
+    def query_state_samples(
+        self,
+        session_id: str,
+        from_ms: int | None = None,
+        to_ms: int | None = None,
+    ) -> list[dict[str, Any]]:
+        query = (
+            "SELECT timestamp_ms, primary_state, attention, relaxation, "
+            "cognitive_load, signal_quality, band_powers_json "
+            "FROM state_samples WHERE session_id = ?"
+        )
+        params: list[Any] = [session_id]
+        if from_ms is not None:
+            query += " AND timestamp_ms >= ?"
+            params.append(from_ms)
+        if to_ms is not None:
+            query += " AND timestamp_ms <= ?"
+            params.append(to_ms)
+        query += " ORDER BY timestamp_ms ASC"
+
+        with self._lock:
+            rows = self._conn.execute(query, params).fetchall()
+
+        return [
+            {
+                "timestamp_ms": row["timestamp_ms"],
+                "primary_state": row["primary_state"],
+                "attention": row["attention"],
+                "relaxation": row["relaxation"],
+                "cognitive_load": row["cognitive_load"],
+                "signal_quality": row["signal_quality"],
+                "band_powers": (
+                    json.loads(row["band_powers_json"])
+                    if row["band_powers_json"]
+                    else None
+                ),
+            }
+            for row in rows
+        ]
+
+    # ─── Events ──────────────────────────────────────────────────────────────
+
+    def insert_event(
+        self,
+        session_id: str,
+        timestamp_ms: int,
+        event_type: str,
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        payload_json = json.dumps(payload) if payload is not None else None
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO events "
+                "(session_id, timestamp_ms, event_type, payload_json) "
+                "VALUES (?, ?, ?, ?)",
+                (session_id, timestamp_ms, event_type, payload_json),
+            )
+            self._conn.commit()
+
+    def query_events(
+        self,
+        session_id: str,
+        from_ms: int | None = None,
+        to_ms: int | None = None,
+        event_type: str | None = None,
+    ) -> list[dict[str, Any]]:
+        query = (
+            "SELECT timestamp_ms, event_type, payload_json "
+            "FROM events WHERE session_id = ?"
+        )
+        params: list[Any] = [session_id]
+        if from_ms is not None:
+            query += " AND timestamp_ms >= ?"
+            params.append(from_ms)
+        if to_ms is not None:
+            query += " AND timestamp_ms <= ?"
+            params.append(to_ms)
+        if event_type is not None:
+            query += " AND event_type = ?"
+            params.append(event_type)
+        query += " ORDER BY timestamp_ms ASC"
+
+        with self._lock:
+            rows = self._conn.execute(query, params).fetchall()
+
+        return [
+            {
+                "timestamp_ms": row["timestamp_ms"],
+                "event_type": row["event_type"],
+                "payload": (
+                    json.loads(row["payload_json"]) if row["payload_json"] else None
+                ),
+            }
+            for row in rows
+        ]
+
+    # ─── Calibration baselines ───────────────────────────────────────────────
+
+    def save_baseline(
+        self, user_id: str, thresholds: dict[str, Any]
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO calibration_baselines "
+                "(user_id, created_at_ms, thresholds_json) "
+                "VALUES (?, ?, ?)",
+                (user_id, _now_ms(), json.dumps(thresholds)),
+            )
+            self._conn.commit()
+
+    def get_baseline(self, user_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, created_at_ms, thresholds_json "
+                "FROM calibration_baselines WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "user_id": row["user_id"],
+            "created_at_ms": row["created_at_ms"],
+            "thresholds": json.loads(row["thresholds_json"]),
+        }

@@ -47,6 +47,12 @@ Thumbs.db
 logs/
 *.log
 
+# SQLite persistence layer
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Internal development files
 CLAUDE.md
 docs/high-level-changes.md
