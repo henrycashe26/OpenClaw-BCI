@@ -99,6 +99,75 @@ def compute_relaxation(band_powers: dict[str, float]) -> float:
     return float(np.clip(score, 0.0, 1.0))
 
 
+def compute_valence(
+    band_powers: dict[str, float],
+    channel_laterality: dict[str, float] | None = None,
+) -> float:
+    """Estimate emotional valence (-1 = negative, +1 = positive).
+
+    Uses frontal alpha asymmetry when per-channel laterality data is
+    available: more left-frontal alpha dominance indicates positive
+    valence, more right-frontal alpha dominance indicates negative valence.
+
+    Falls back to a degraded estimate based on overall alpha ratio when
+    laterality is missing - in that case, higher alpha relative to total
+    power is treated as slightly positive (relaxed/content), lower as
+    slightly negative.
+
+    Args:
+        band_powers: Averaged band powers across channels.
+        channel_laterality: Optional dict with at least
+            `alpha_frontal_left` and `alpha_frontal_right`. When both
+            keys are present and sum > 0, uses the classic alpha
+            asymmetry index.
+
+    Returns:
+        Valence score in [-1, 1]. 0 means neutral or unknown.
+    """
+    total = sum(band_powers.values())
+    if total <= 0:
+        return 0.0
+
+    if channel_laterality is not None:
+        left = channel_laterality.get("alpha_frontal_left")
+        right = channel_laterality.get("alpha_frontal_right")
+        if left is not None and right is not None and (left + right) > 0:
+            # Classic alpha asymmetry: (L - R) / (L + R)
+            asymmetry = (left - right) / (left + right)
+            return float(np.clip(asymmetry, -1.0, 1.0))
+
+    # Degraded fallback: alpha ratio centered around a typical 0.2 baseline
+    alpha = band_powers.get("alpha", 0.0)
+    alpha_ratio = alpha / total
+    # Map 0.0..0.4 -> -1..1, so the baseline (~0.2) lands near 0
+    score = (alpha_ratio - 0.2) / 0.2
+    return float(np.clip(score, -1.0, 1.0))
+
+
+def compute_arousal(band_powers: dict[str, float]) -> float:
+    """Estimate emotional arousal (0 = calm, 1 = excited).
+
+    High theta + gamma power relative to the total spectrum indicates
+    increased arousal. This is a coarse heuristic; richer arousal
+    estimates would combine EEG with heart rate and skin conductance.
+
+    Args:
+        band_powers: Averaged band powers across channels.
+
+    Returns:
+        Arousal score in [0, 1].
+    """
+    total = sum(band_powers.values())
+    if total <= 0:
+        return 0.0
+    theta = band_powers.get("theta", 0.0)
+    gamma = band_powers.get("gamma", 0.0)
+    ratio = (theta + gamma) / total
+    # Map 0..0.5 -> 0..1 so typical ratios land in the middle of the range
+    score = ratio / 0.5
+    return float(np.clip(score, 0.0, 1.0))
+
+
 def compute_cognitive_load(band_powers: dict[str, float]) -> float:
     """Compute cognitive load (0-1) from theta+alpha power.
 

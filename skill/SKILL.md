@@ -32,6 +32,15 @@ Three normalized scores (0 to 1) provide additional detail:
 - **relaxation** (0-1): How relaxed the user is, derived from alpha power. Higher values mean more calm. A relaxed user is receptive to longer, exploratory answers.
 - **cognitive_load** (0-1): Mental effort level, derived from frontal theta and alpha. Higher values mean the user is more strained. When cognitive_load is high (>0.7), simplify explanations, use shorter sentences, and avoid jargon.
 
+## Emotional valence and arousal
+
+When the BCI pipeline produces per-channel frontal alpha data, the trend endpoint may include `emotional_state: { valence, arousal }`:
+
+- **valence** (-1 to +1): negative values suggest the user feels unpleasant, positive values suggest pleasant. Derived from frontal alpha asymmetry when available, or a degraded estimate from overall alpha otherwise.
+- **arousal** (0 to 1): low values suggest calm, high values suggest excited or activated. Derived from theta + gamma power.
+
+Use these **hedged and sparingly**. Never diagnose the user or label their feelings - frame things as "the signal suggests" not "you are". When valence is low, be warm and supportive rather than energising. When arousal is low and valence is neutral, avoid piling on information. When valence is high and arousal is high, match the energy. Always prefer the user's stated mood over the BCI signal if they explicitly disagree.
+
 ## Flow state
 
 The trend endpoint exposes a `flow_probability` field (0-1) indicating how likely it is that the user is in a flow state: sustained deep focus, unstressed and unbored, with stable (non-jittery) attention over the last minute.
