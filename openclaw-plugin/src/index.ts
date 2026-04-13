@@ -189,6 +189,62 @@ function applyPauseResumePrefix(state: BCIState, summary: string): string {
   return summary;
 }
 
+interface LLMConfig {
+  temperature: number;
+  maxLengthCategory: "brief" | "normal" | "full";
+  directives: string[];
+}
+
+const TEMP_MAP: Record<string, number> = {
+  focused: 0.25,
+  active: 0.35,
+  relaxed: 0.7,
+  meditative: 0.75,
+  stressed: 0.15,
+  drowsy: 0.15,
+  unknown: 0.5,
+};
+
+const DEFAULT_TEMPERATURE = 0.5;
+const HIGH_LOAD_THRESHOLD = 0.75;
+const LOW_LOAD_THRESHOLD = 0.3;
+
+/**
+ * Derive LLM generation parameters from the user's current brain state.
+ *
+ * Maps primary state to a temperature bias (focused -> sharp, relaxed ->
+ * creative, stressed -> calm) and cognitive load to a response length
+ * category. Returns directives that can be embedded in the prepended
+ * system context when the OpenClaw SDK does not forward llmConfig.
+ */
+function deriveLLMConfig(state: BCIState): LLMConfig {
+  const primary = state.state?.primary ?? "unknown";
+  const temperature = TEMP_MAP[primary] ?? DEFAULT_TEMPERATURE;
+
+  const cognitiveLoad =
+    typeof state.scores?.cognitive_load === "number"
+      ? state.scores.cognitive_load
+      : 0.5;
+
+  let maxLengthCategory: "brief" | "normal" | "full";
+  if (cognitiveLoad > HIGH_LOAD_THRESHOLD) {
+    maxLengthCategory = "brief";
+  } else if (cognitiveLoad < LOW_LOAD_THRESHOLD) {
+    maxLengthCategory = "full";
+  } else {
+    maxLengthCategory = "normal";
+  }
+
+  const directives: string[] = [];
+  if (maxLengthCategory === "brief") {
+    directives.push(
+      "[User has high cognitive load - keep response under 50 words, use bullets if helpful]",
+    );
+  }
+
+  return { temperature, maxLengthCategory, directives };
+}
+
 function buildContext(response: BCIStateResponse): string {
   if (!response.available) {
     return "BCI: device not connected";
@@ -236,13 +292,34 @@ export default definePluginEntry({
       wsClient.connect();
     }
 
+    // Build the hook return value, folding brain-state-derived LLM config
+    // into the prepended system context. Also exposes llmConfig on the
+    // returned object in case the OpenClaw SDK chooses to honour it.
+    function withLLMConfig(
+      contextText: string,
+      state: BCIState | null,
+    ): Record<string, unknown> {
+      if (state === null) {
+        return { prependSystemContext: contextText };
+      }
+      const cfg = deriveLLMConfig(state);
+      const prefix = cfg.directives.length > 0 ? `${cfg.directives.join(" ")} ` : "";
+      return {
+        prependSystemContext: `${prefix}${contextText}`,
+        llmConfig: {
+          temperature: cfg.temperature,
+          maxLengthCategory: cfg.maxLengthCategory,
+        },
+      };
+    }
+
     // Lifecycle hook: inject brain state summary before every AI turn
     api.on("before_prompt_build", async () => {
       // Try WebSocket cached state first
       if (wsClient !== null) {
         const cached = wsClient.getState();
         if (cached !== null) {
-          return { prependSystemContext: buildContextFromState(cached) };
+          return withLLMConfig(buildContextFromState(cached), cached);
         }
         // WebSocket has no cached state yet -- fall through to HTTP
       }
@@ -250,7 +327,7 @@ export default definePluginEntry({
       // HTTP polling (default, or fallback when WS has no data)
       try {
         const response = await fetchState(baseUrl);
-        return { prependSystemContext: buildContext(response) };
+        return withLLMConfig(buildContext(response), response.bci_state ?? null);
       } catch {
         return { prependSystemContext: "BCI: state server unavailable" };
       }
@@ -282,6 +359,7 @@ export {
   fetchState,
   buildContext,
   buildContextFromState,
+  deriveLLMConfig,
   getBaseUrl,
   getWsUrl,
   useWebSocket,

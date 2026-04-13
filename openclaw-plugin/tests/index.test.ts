@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { buildContext, buildContextFromState, STALE_THRESHOLD_MS } from "../src/index.js";
+import {
+  buildContext,
+  buildContextFromState,
+  deriveLLMConfig,
+  STALE_THRESHOLD_MS,
+} from "../src/index.js";
 import type { BCIStateResponse, BCIState } from "../src/index.js";
 
 // ---------------------------------------------------------------------------
@@ -242,6 +247,109 @@ describe("buildContextFromState with pause events", () => {
     });
     const ctx = buildContextFromState(state);
     expect(ctx).toContain("[RESUMED: User has resumed. Continue normally.]");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// deriveLLMConfig: adaptive temperature + length
+// ---------------------------------------------------------------------------
+
+describe("deriveLLMConfig", () => {
+  it("maps focused state to low temperature", () => {
+    const state = makeBaseBCIState({
+      state: { primary: "focused", confidence: 0.9 },
+      scores: { attention: 0.8, relaxation: 0.4, cognitive_load: 0.4 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.temperature).toBeLessThan(0.4);
+  });
+
+  it("maps relaxed state to higher temperature", () => {
+    const state = makeBaseBCIState({
+      state: { primary: "relaxed", confidence: 0.8 },
+      scores: { attention: 0.3, relaxation: 0.8, cognitive_load: 0.2 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.temperature).toBeGreaterThan(0.6);
+  });
+
+  it("maps stressed state to very low temperature", () => {
+    const state = makeBaseBCIState({
+      state: { primary: "stressed", confidence: 0.85 },
+      scores: { attention: 0.5, relaxation: 0.1, cognitive_load: 0.85 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.temperature).toBeLessThanOrEqual(0.2);
+  });
+
+  it("maps unknown state to neutral temperature", () => {
+    const state = makeBaseBCIState({
+      state: { primary: "unknown", confidence: 0.0 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.temperature).toBeGreaterThanOrEqual(0.4);
+    expect(cfg.temperature).toBeLessThanOrEqual(0.6);
+  });
+
+  it("returns brief length category when cognitive load is high", () => {
+    const state = makeBaseBCIState({
+      scores: { attention: 0.5, relaxation: 0.3, cognitive_load: 0.85 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.maxLengthCategory).toBe("brief");
+    expect(cfg.directives.some((d) => /cognitive load/i.test(d))).toBe(true);
+  });
+
+  it("returns full length category when cognitive load is low", () => {
+    const state = makeBaseBCIState({
+      scores: { attention: 0.6, relaxation: 0.5, cognitive_load: 0.2 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.maxLengthCategory).toBe("full");
+  });
+
+  it("returns normal length category when cognitive load is moderate", () => {
+    const state = makeBaseBCIState({
+      scores: { attention: 0.6, relaxation: 0.5, cognitive_load: 0.5 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.maxLengthCategory).toBe("normal");
+  });
+
+  it("handles missing scores gracefully", () => {
+    const state: BCIState = {
+      timestamp_unix_ms: Date.now(),
+      session_id: "t",
+      device_id: "d",
+      state: { primary: "focused", confidence: 0.7 },
+      scores: {},
+      signal_quality: 0.8,
+      natural_language_summary: "",
+    };
+    const cfg = deriveLLMConfig(state);
+    expect(cfg.temperature).toBeGreaterThan(0);
+    expect(cfg.temperature).toBeLessThan(1);
+    expect(["brief", "normal", "full"]).toContain(cfg.maxLengthCategory);
+  });
+
+  it("temperature is always in [0, 1]", () => {
+    const primaries = ["focused", "relaxed", "stressed", "drowsy", "meditative", "active", "unknown"];
+    for (const primary of primaries) {
+      const state = makeBaseBCIState({
+        state: { primary, confidence: 0.8 },
+      });
+      const cfg = deriveLLMConfig(state);
+      expect(cfg.temperature).toBeGreaterThanOrEqual(0);
+      expect(cfg.temperature).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("returns directives array (may be empty)", () => {
+    const state = makeBaseBCIState({
+      scores: { attention: 0.6, relaxation: 0.5, cognitive_load: 0.2 },
+    });
+    const cfg = deriveLLMConfig(state);
+    expect(Array.isArray(cfg.directives)).toBe(true);
   });
 });
 
