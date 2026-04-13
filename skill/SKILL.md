@@ -32,6 +32,16 @@ Three normalized scores (0 to 1) provide additional detail:
 - **relaxation** (0-1): How relaxed the user is, derived from alpha power. Higher values mean more calm. A relaxed user is receptive to longer, exploratory answers.
 - **cognitive_load** (0-1): Mental effort level, derived from frontal theta and alpha. Higher values mean the user is more strained. When cognitive_load is high (>0.7), simplify explanations, use shorter sentences, and avoid jargon.
 
+## Flow state
+
+The trend endpoint exposes a `flow_probability` field (0-1) indicating how likely it is that the user is in a flow state: sustained deep focus, unstressed and unbored, with stable (non-jittery) attention over the last minute.
+
+- **> 0.7**: Probable flow. Do not interrupt unnecessarily. Keep responses tight and technical. Avoid pivoting topics or offering unrelated suggestions. Match their depth.
+- **0.4 - 0.7**: Near-flow. Responses can be slightly longer, but avoid abrupt tone changes.
+- **< 0.4**: Not in flow. Respond normally based on primary state and scores.
+
+Flow probability is computed from the recent window of brain state, not the current instant. It is a signal about the **trajectory** of focus, not the current feeling.
+
 ## Signal quality
 
 The `signal_quality` field (0-1) indicates how reliable the BCI data is:

@@ -264,3 +264,46 @@ class TestTrendSnapshotShape:
         assert hasattr(snap, "fatigue_score")
         assert hasattr(snap, "fatigue_trend")
         assert hasattr(snap, "sample_count")
+        assert hasattr(snap, "flow_probability")
+
+
+class TestTrendTrackerFlowProbability:
+    def test_empty_tracker_has_zero_flow(self):
+        tracker = TrendTracker()
+        snap = tracker.get_trend()
+        assert snap.flow_probability == 0.0
+
+    def test_sustained_focus_yields_high_flow(self):
+        tracker = TrendTracker()
+        now = int(time.time() * 1000)
+        # 20 samples with sustained high attention and moderate relaxation
+        for i in range(20):
+            tracker.update(_make_state(
+                attention=0.85, relaxation=0.5, cognitive_load=0.4,
+                timestamp_unix_ms=now - i * 100,
+            ))
+        snap = tracker.get_trend()
+        assert snap.flow_probability > 0.55
+
+    def test_jittery_attention_yields_low_flow(self):
+        tracker = TrendTracker()
+        now = int(time.time() * 1000)
+        # High average attention but wildly oscillating
+        oscillating = [0.95, 0.2, 0.9, 0.15, 0.85, 0.25, 0.9, 0.2, 0.85, 0.3]
+        for i, attn in enumerate(oscillating):
+            tracker.update(_make_state(
+                attention=attn, relaxation=0.5, cognitive_load=0.4,
+                timestamp_unix_ms=now - i * 100,
+            ))
+        snap = tracker.get_trend()
+        assert snap.flow_probability < 0.4
+
+    def test_flow_probability_in_unit_interval(self):
+        tracker = TrendTracker()
+        now = int(time.time() * 1000)
+        for i in range(5):
+            tracker.update(_make_state(
+                attention=0.7, timestamp_unix_ms=now - i * 100,
+            ))
+        snap = tracker.get_trend()
+        assert 0.0 <= snap.flow_probability <= 1.0

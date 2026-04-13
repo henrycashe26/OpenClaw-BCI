@@ -159,7 +159,7 @@ def create_app(
 
     @app.get("/trend")
     def get_trend() -> dict:
-        """Return rolling-window brain state trends and cumulative fatigue."""
+        """Return rolling-window brain state trends, cumulative fatigue, and flow probability."""
         if _trend_tracker is None:
             raise HTTPException(status_code=503, detail="Trend tracker not initialized")
         snap = _trend_tracker.get_trend()
@@ -171,6 +171,7 @@ def create_app(
             "cognitive_load_avg_1h": snap.cognitive_load_avg_1h,
             "fatigue_score": snap.fatigue_score,
             "fatigue_trend": snap.fatigue_trend,
+            "flow_probability": snap.flow_probability,
             "sample_count": snap.sample_count,
         }
 

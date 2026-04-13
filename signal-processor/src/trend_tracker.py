@@ -12,6 +12,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
+from .flow import compute_flow_probability
+
 
 @dataclass
 class TrendSnapshot:
@@ -24,6 +26,7 @@ class TrendSnapshot:
     cognitive_load_avg_1h: float
     fatigue_score: float
     fatigue_trend: str  # "improving", "stable", "worsening"
+    flow_probability: float
     sample_count: int
 
 
@@ -85,6 +88,7 @@ class TrendTracker:
                     cognitive_load_avg_1h=0.0,
                     fatigue_score=0.0,
                     fatigue_trend="stable",
+                    flow_probability=0.0,
                     sample_count=0,
                 )
 
@@ -130,6 +134,26 @@ class TrendTracker:
         else:
             trend = "stable"
 
+        # Flow probability uses the 1-minute window for variance calculation.
+        # "Current" load and relaxation are the 1m averages too.
+        attention_values_1m = [s[1] for s in win_1m]
+        if len(attention_values_1m) >= 2:
+            variance_1m = sum(
+                (v - attention_1m) ** 2 for v in attention_values_1m
+            ) / len(attention_values_1m)
+        else:
+            variance_1m = 0.0
+
+        relaxation_values_1m = [1.0 - s[3] for s in win_1m]  # stress->relax
+        relaxation_1m = mean(relaxation_values_1m)
+
+        flow_probability = compute_flow_probability(
+            attention=attention_1m,
+            relaxation=relaxation_1m,
+            cognitive_load=cognitive_load_1m,
+            attention_variance=variance_1m,
+        )
+
         return TrendSnapshot(
             attention_avg_1m=attention_1m,
             attention_avg_10m=attention_10m,
@@ -138,5 +162,6 @@ class TrendTracker:
             cognitive_load_avg_1h=cognitive_load_1h,
             fatigue_score=fatigue_score,
             fatigue_trend=trend,
+            flow_probability=flow_probability,
             sample_count=count,
         )
