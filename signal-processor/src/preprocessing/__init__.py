@@ -12,6 +12,7 @@ and sit in front of the existing DSP pipeline without changing default
 behaviour.
 """
 
+from .asr_denoise import ASRDenoiser
 from .ica_denoise import ICADenoiser
 
-__all__ = ["ICADenoiser"]
+__all__ = ["ASRDenoiser", "ICADenoiser"]
