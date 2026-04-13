@@ -11,7 +11,7 @@
 **Setup:**
 
 ```bash
-git clone https://github.com/your-org/OpenClaw-BCI.git
+git clone https://github.com/henrycashe26/OpenClaw-BCI.git
 cd OpenClaw-BCI
 
 # Install the Python signal processor

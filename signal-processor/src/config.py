@@ -45,3 +45,15 @@ WEBHOOK_TIMEOUT_S: int = int(os.environ.get("BCI_WEBHOOK_TIMEOUT_S", "5"))
 
 # WebSocket
 WS_HEARTBEAT_INTERVAL_S: int = int(os.environ.get("BCI_WS_HEARTBEAT_INTERVAL_S", "30"))
+
+# Persistence (Phase 2 features)
+ENABLE_PERSISTENCE: bool = (
+    os.environ.get("BCI_ENABLE_PERSISTENCE", "false").lower() == "true"
+)
+DB_PATH: str = os.environ.get("BCI_DB_PATH", "./bci_data.db")
+
+# Calibration session TTL (seconds). Sessions older than this are evicted
+# during the periodic cleanup sweep.
+CALIBRATION_SESSION_TTL_S: int = int(
+    os.environ.get("BCI_CALIBRATION_SESSION_TTL_S", "3600")
+)

@@ -16,10 +16,12 @@ from . import config
 from .classifier import Classifier, HeuristicClassifier
 from .dsp import (
     assess_signal_quality,
+    compute_arousal,
     compute_attention,
     compute_band_powers,
     compute_cognitive_load,
     compute_relaxation,
+    compute_valence,
     estimate_artifact_probability,
     sanitize_data,
 )
@@ -158,6 +160,8 @@ class BCIReader:
                 attention = compute_attention(band_powers)
                 relaxation = compute_relaxation(band_powers)
                 cog_load = compute_cognitive_load(band_powers)
+                valence = compute_valence(band_powers)
+                arousal = compute_arousal(band_powers)
 
                 # Classify
                 result = self._classifier.classify(
@@ -193,6 +197,8 @@ class BCIReader:
                         "attention": round(attention, 3),
                         "relaxation": round(relaxation, 3),
                         "cognitive_load": round(cog_load, 3),
+                        "valence": round(valence, 3),
+                        "arousal": round(arousal, 3),
                     },
                     "band_powers": {k: round(v, 6) for k, v in band_powers.items()},
                     "signal_quality": round(signal_quality, 3),

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 from typing import Any
 
 # Canonical protocol phases. Order is not enforced - clients can record
@@ -40,6 +41,16 @@ class CalibrationSession:
         self._samples: dict[str, list[dict[str, Any]]] = {
             phase: [] for phase in VALID_PHASES
         }
+        self._last_activity_ms: int = int(time.time() * 1000)
+
+    @property
+    def last_activity_ms(self) -> int:
+        with self._lock:
+            return self._last_activity_ms
+
+    def _touch(self) -> None:
+        """Update the last_activity timestamp. Caller must already hold the lock."""
+        self._last_activity_ms = int(time.time() * 1000)
 
     def start_phase(self, phase: str) -> None:
         """Begin accumulating samples into `phase`.
@@ -53,6 +64,7 @@ class CalibrationSession:
             )
         with self._lock:
             self._current_phase = phase
+            self._touch()
 
     def record(self, bci_state: dict[str, Any]) -> None:
         """Record one BCIState sample under the current phase.
@@ -69,6 +81,7 @@ class CalibrationSession:
             if self._current_phase is None:
                 return
             self._samples[self._current_phase].append(sample)
+            self._touch()
 
     def sample_count(self, phase: str) -> int:
         with self._lock:
@@ -89,6 +102,37 @@ def _stddev(values: list[float]) -> float:
     m = _mean(values)
     variance = sum((v - m) ** 2 for v in values) / len(values)
     return math.sqrt(variance)
+
+
+def evict_stale_sessions(
+    sessions: dict[str, CalibrationSession],
+    ttl_seconds: int,
+    now_ms: int | None = None,
+) -> list[str]:
+    """Remove calibration sessions whose last_activity is older than ttl_seconds.
+
+    Args:
+        sessions: Dict of user_id -> CalibrationSession. Mutated in place.
+        ttl_seconds: Maximum session idle time in seconds.
+        now_ms: Override for "now" in milliseconds (used in tests).
+
+    Returns:
+        List of user_ids that were evicted.
+    """
+    if ttl_seconds <= 0:
+        return []
+    if now_ms is None:
+        now_ms = int(time.time() * 1000)
+    cutoff_ms = now_ms - ttl_seconds * 1000
+
+    stale = [
+        user_id
+        for user_id, session in sessions.items()
+        if session.last_activity_ms < cutoff_ms
+    ]
+    for user_id in stale:
+        sessions.pop(user_id, None)
+    return stale
 
 
 def compute_baseline(session: CalibrationSession) -> dict[str, dict[str, float]]:

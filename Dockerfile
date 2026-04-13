@@ -17,8 +17,14 @@ RUN pip install --no-cache-dir -e /app/signal-processor
 # Copy source code
 COPY signal-processor/src /app/signal-processor/src
 
-# Default to synthetic board mode (no hardware needed)
-ENV BCI_HOST=0.0.0.0
+# Default to synthetic board mode (no hardware needed).
+#
+# SECURITY: BCI_HOST defaults to 127.0.0.1 (container-internal).
+# To expose the API outside the container, run with
+# `-e BCI_HOST=0.0.0.0` AND make sure the host network is trusted,
+# OR put a reverse proxy with auth in front of the container.
+# Brain state data is health-adjacent; see SECURITY.md for details.
+ENV BCI_HOST=127.0.0.1
 ENV BCI_PORT=7680
 
 EXPOSE 7680

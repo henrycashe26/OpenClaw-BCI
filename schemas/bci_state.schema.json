@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "High-level brain state summary suitable for injection into OpenClaw agent context via the before_prompt_build hook. This is what the LLM sees.",
   "type": "object",
-  "required": ["timestamp_unix_ms", "session_id", "device_id", "state", "scores", "signal_quality", "natural_language_summary"],
+  "required": ["timestamp_unix_ms", "session_id", "device_id", "state", "scores", "band_powers", "signal_quality", "natural_language_summary"],
   "additionalProperties": false,
   "properties": {
     "timestamp_unix_ms": {
@@ -86,6 +86,18 @@
           "minimum": 0,
           "maximum": 1,
           "description": "Cognitive load (derived from frontal theta+alpha)."
+        },
+        "valence": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Emotional valence (-1 = unpleasant, +1 = pleasant). Degraded fallback without frontal laterality."
+        },
+        "arousal": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Emotional arousal (0 = calm, 1 = activated). Derived from theta + gamma power."
         }
       }
     },

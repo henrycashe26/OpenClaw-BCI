@@ -17,6 +17,9 @@ class Scores(BaseModel):
     attention: float = Field(ge=0, le=1, default=0.0)
     relaxation: float = Field(ge=0, le=1, default=0.0)
     cognitive_load: float = Field(ge=0, le=1, default=0.0)
+    # Emotional dimensions. Valence is signed (-1 to +1); arousal is unit.
+    valence: float | None = Field(default=None, ge=-1, le=1)
+    arousal: float | None = Field(default=None, ge=0, le=1)
 
 
 class BandPowers(BaseModel):
@@ -43,13 +46,18 @@ class ResumeEventModel(BaseModel):
 
 
 class BCIStateModel(BaseModel):
-    """Matches bci_state.schema.json."""
+    """Matches bci_state.schema.json.
+
+    Invariant: brainflow_reader always emits band_powers, so it is a
+    required field. pause_event and resume_event are only present when
+    the pause detector fires, so they remain optional.
+    """
     timestamp_unix_ms: int
     session_id: str = Field(max_length=128)
     device_id: str = Field(max_length=128)
     state: BrainState
     scores: Scores
-    band_powers: BandPowers | None = None
+    band_powers: BandPowers
     signal_quality: float = Field(ge=0, le=1)
     artifact_probability: float = Field(ge=0, le=1, default=0.0)
     staleness_ms: int = Field(ge=0, default=0)

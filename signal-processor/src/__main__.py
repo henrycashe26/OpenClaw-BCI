@@ -77,9 +77,11 @@ def main() -> None:
     from .recorder import SessionRecorder
     from .replayer import SessionReplayer
     from .state_manager import StateManager
+    from .storage import Storage
 
     recorder = None
     replayer = None
+    storage = None
 
     # Resolve model path: CLI flag > env var > None
     model_path = args.model or config.MODEL_PATH
@@ -88,13 +90,32 @@ def main() -> None:
     if args.record:
         recorder = SessionRecorder(file_path=args.record)
 
+    # Opt-in persistence: BCI_ENABLE_PERSISTENCE=true unlocks Phase 2
+    # endpoints (sessions metadata, events, calibration, temporal queries,
+    # focus curve). Off by default to keep the zero-config experience.
+    if config.ENABLE_PERSISTENCE:
+        storage = Storage(config.DB_PATH)
+        logging.getLogger(__name__).info(
+            "Persistence enabled (BCI_DB_PATH=%s)", config.DB_PATH
+        )
+
     if args.replay:
         # In replay mode, the replayer and server must share the same StateManager.
         state_mgr = StateManager()
         replayer = SessionReplayer(file_path=args.replay, state_manager=state_mgr)
-        app = create_app(synthetic=True, replayer=replayer, state_manager=state_mgr)
+        app = create_app(
+            synthetic=True,
+            replayer=replayer,
+            state_manager=state_mgr,
+            storage=storage,
+        )
     else:
-        app = create_app(synthetic=args.synthetic, recorder=recorder, classifier=classifier)
+        app = create_app(
+            synthetic=args.synthetic,
+            recorder=recorder,
+            classifier=classifier,
+            storage=storage,
+        )
 
     # Graceful shutdown on SIGINT/SIGTERM
     def handle_signal(signum, frame):

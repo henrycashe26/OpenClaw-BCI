@@ -5,6 +5,11 @@ services:
     ports:
       - "7680:7680"
     environment:
+      # BCI_HOST=0.0.0.0 is REQUIRED for the compose port-forward to work.
+      # This exposes the state server on the HOST machine only (localhost).
+      # If you change the `ports` mapping to a public interface or run on
+      # a shared machine, put auth + TLS in front of this. Brain state is
+      # health-adjacent; see SECURITY.md.
       BCI_HOST: 0.0.0.0
       BCI_PORT: 7680
       BCI_SAMPLE_RATE: 250

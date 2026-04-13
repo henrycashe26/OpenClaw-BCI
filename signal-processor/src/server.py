@@ -30,7 +30,12 @@ class EventInput(BaseModel):
 
 from . import config
 from .brainflow_reader import BCIReader
-from .calibration import CalibrationSession, VALID_PHASES, compute_baseline
+from .calibration import (
+    CalibrationSession,
+    VALID_PHASES,
+    compute_baseline,
+    evict_stale_sessions,
+)
 from .classifier import Classifier
 from .models import (
     BCIStateModel,
@@ -219,12 +224,29 @@ def create_app(
 
     # ─── Calibration workflow ────────────────────────────────────────────
 
+    def _sweep_calibration_sessions() -> None:
+        """Evict calibration sessions idle longer than the configured TTL."""
+        evicted = evict_stale_sessions(
+            _calibration_sessions, config.CALIBRATION_SESSION_TTL_S
+        )
+        if evicted:
+            logger.info(
+                "Evicted %d stale calibration session(s): %s",
+                len(evicted),
+                evicted,
+            )
+
     @app.post("/calibration/start")
     def calibration_start(body: dict) -> dict:
         _require_storage()
+        _sweep_calibration_sessions()
         user_id = body.get("user_id")
         if not user_id:
             raise HTTPException(status_code=400, detail="user_id is required")
+        if user_id in _calibration_sessions:
+            logger.warning(
+                "Overwriting existing calibration session for user %s", user_id
+            )
         session = CalibrationSession(user_id=user_id)
         _calibration_sessions[user_id] = session
         return {"user_id": user_id, "current_phase": None}
@@ -232,6 +254,7 @@ def create_app(
     @app.post("/calibration/phase")
     def calibration_phase(body: dict) -> dict:
         _require_storage()
+        _sweep_calibration_sessions()
         user_id = body.get("user_id")
         phase = body.get("phase")
         if not user_id:
@@ -251,6 +274,7 @@ def create_app(
     @app.post("/calibration/finish")
     def calibration_finish(body: dict) -> dict:
         storage_ = _require_storage()
+        _sweep_calibration_sessions()
         user_id = body.get("user_id")
         if not user_id:
             raise HTTPException(status_code=400, detail="user_id is required")

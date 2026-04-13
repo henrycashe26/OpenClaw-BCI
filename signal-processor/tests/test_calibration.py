@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.calibration import CalibrationSession, compute_baseline
+from src.calibration import CalibrationSession, compute_baseline, evict_stale_sessions
 from src.storage import Storage
 
 
@@ -96,6 +96,44 @@ class TestComputeBaseline:
         assert "relaxation_mean" in baseline["rest"]
         assert "cognitive_load_mean" in baseline["rest"]
         assert baseline["rest"]["relaxation_mean"] == pytest.approx(0.65)
+
+
+class TestEvictStaleSessions:
+    def test_no_eviction_when_fresh(self):
+        sessions = {
+            "alice": CalibrationSession("alice"),
+            "bob": CalibrationSession("bob"),
+        }
+        evicted = evict_stale_sessions(sessions, ttl_seconds=3600)
+        assert evicted == []
+        assert len(sessions) == 2
+
+    def test_evicts_stale_sessions(self):
+        alice = CalibrationSession("alice")
+        bob = CalibrationSession("bob")
+        # Force alice's last_activity into the past
+        alice._last_activity_ms = 0
+        sessions = {"alice": alice, "bob": bob}
+        evicted = evict_stale_sessions(sessions, ttl_seconds=10)
+        assert "alice" in evicted
+        assert "alice" not in sessions
+        assert "bob" in sessions
+
+    def test_zero_ttl_is_noop(self):
+        sessions = {"alice": CalibrationSession("alice")}
+        evicted = evict_stale_sessions(sessions, ttl_seconds=0)
+        assert evicted == []
+        assert "alice" in sessions
+
+    def test_now_ms_override(self):
+        session = CalibrationSession("alice")
+        session._last_activity_ms = 1_000_000
+        sessions = {"alice": session}
+        # now_ms is 10 seconds after last activity with a 5 second TTL -> stale
+        evicted = evict_stale_sessions(
+            sessions, ttl_seconds=5, now_ms=1_000_000 + 10_000
+        )
+        assert evicted == ["alice"]
 
 
 class TestBaselinePersistence:
