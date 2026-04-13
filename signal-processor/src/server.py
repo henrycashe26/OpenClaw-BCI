@@ -18,6 +18,15 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+
+class EventInput(BaseModel):
+    """Request body for POST /sessions/{id}/events."""
+
+    timestamp_unix_ms: int
+    event_type: str = Field(min_length=1, max_length=64)
+    payload: dict | None = None
 
 from . import config
 from .brainflow_reader import BCIReader
@@ -33,6 +42,7 @@ from .pause_detector import PauseDetector
 from .recorder import SessionRecorder
 from .replayer import SessionReplayer
 from .state_manager import StateManager
+from .storage import Storage
 from .trend_tracker import TrendTracker
 from .webhook_manager import WebhookManager
 from .ws_manager import WebSocketManager
@@ -48,6 +58,7 @@ _webhook_manager: WebhookManager | None = None
 _ws_manager: WebSocketManager | None = None
 _pause_detector: PauseDetector | None = None
 _trend_tracker: TrendTracker | None = None
+_storage: Storage | None = None
 _start_time: float = 0.0
 
 
@@ -57,6 +68,7 @@ def create_app(
     replayer: SessionReplayer | None = None,
     state_manager: StateManager | None = None,
     classifier: Classifier | None = None,
+    storage: Storage | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -70,12 +82,13 @@ def create_app(
     Returns:
         Configured FastAPI app instance.
     """
-    global _state_manager, _reader, _replayer, _recorder, _webhook_manager, _ws_manager, _pause_detector, _trend_tracker, _start_time
+    global _state_manager, _reader, _replayer, _recorder, _webhook_manager, _ws_manager, _pause_detector, _trend_tracker, _storage, _start_time
 
     _webhook_manager = WebhookManager()
     _ws_manager = WebSocketManager()
     _pause_detector = PauseDetector()
     _trend_tracker = TrendTracker()
+    _storage = storage
 
     def _on_state_change(old_state, new_state):
         _webhook_manager.check_and_fire(old_state, new_state)
@@ -173,6 +186,74 @@ def create_app(
             "fatigue_trend": snap.fatigue_trend,
             "flow_probability": snap.flow_probability,
             "sample_count": snap.sample_count,
+        }
+
+    # ─── Session metadata + event annotation API ────────────────────────
+
+    def _require_storage() -> Storage:
+        if _storage is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Persistence is not enabled. Pass storage= to create_app or set BCI_ENABLE_PERSISTENCE=true.",
+            )
+        return _storage
+
+    def _require_session(storage_: Storage, session_id: str) -> dict:
+        session = storage_.get_session(session_id)
+        if session is None:
+            raise HTTPException(
+                status_code=404, detail=f"Session not found: {session_id}"
+            )
+        return session
+
+    @app.get("/sessions/{session_id}/metadata")
+    def get_session_metadata(session_id: str) -> dict:
+        storage_ = _require_storage()
+        session = _require_session(storage_, session_id)
+        return {"session_id": session_id, "metadata": session["metadata"]}
+
+    @app.post("/sessions/{session_id}/metadata")
+    def post_session_metadata(session_id: str, metadata: dict) -> dict:
+        storage_ = _require_storage()
+        _require_session(storage_, session_id)
+        storage_.update_session_metadata(session_id, metadata)
+        return {"session_id": session_id, "metadata": metadata}
+
+    @app.get("/sessions/{session_id}/events")
+    def get_session_events(
+        session_id: str,
+        from_ms: int | None = None,
+        to_ms: int | None = None,
+        type: str | None = None,
+    ) -> dict:
+        storage_ = _require_storage()
+        _require_session(storage_, session_id)
+        events = storage_.query_events(
+            session_id, from_ms=from_ms, to_ms=to_ms, event_type=type
+        )
+        return {"session_id": session_id, "events": events}
+
+    @app.post("/sessions/{session_id}/events")
+    def post_session_event(
+        session_id: str,
+        event: EventInput,
+    ) -> dict:
+        storage_ = _require_storage()
+        _require_session(storage_, session_id)
+        if event.timestamp_unix_ms < 0:
+            raise HTTPException(
+                status_code=400, detail="timestamp_unix_ms must be non-negative"
+            )
+        storage_.insert_event(
+            session_id,
+            timestamp_ms=event.timestamp_unix_ms,
+            event_type=event.event_type,
+            payload=event.payload,
+        )
+        return {
+            "session_id": session_id,
+            "event_type": event.event_type,
+            "timestamp_unix_ms": event.timestamp_unix_ms,
         }
 
     @app.get("/dashboard", response_class=HTMLResponse)
