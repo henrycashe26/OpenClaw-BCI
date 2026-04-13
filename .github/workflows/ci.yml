@@ -22,9 +22,53 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: pip install -e ".[dev,train]"
-      - name: Run tests
-        run: pytest -v
+        run: pip install -e ".[dev,train,export]"
+      - name: Run tests with coverage
+        run: pytest -v -m "not benchmark" --cov=src --cov-report=xml --cov-report=term --cov-fail-under=75
+      - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.12'
+        uses: codecov/codecov-action@v4
+        with:
+          files: signal-processor/coverage.xml
+          flags: python
+        continue-on-error: true
+
+  python-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: signal-processor
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: pip install ruff
+      - name: Ruff lint
+        run: ruff check src tests
+      - name: Ruff format check
+        run: ruff format --check src tests
+
+  python-security:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: signal-processor
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bandit + pip-audit
+        run: pip install bandit pip-audit
+      - name: Bandit security scan
+        run: bandit -r src -ll
+      - name: pip-audit for known CVEs
+        run: pip-audit --desc --strict
+        continue-on-error: true
 
   typescript-tests:
     runs-on: ubuntu-latest
@@ -47,5 +91,7 @@ jobs:
           mkdir -p node_modules/openclaw
           echo '{"name":"openclaw","version":"0.1.0","main":"index.js"}' > node_modules/openclaw/package.json
           echo 'module.exports.definePluginEntry = function(e) { return e; };' > node_modules/openclaw/index.js
+      - name: Type check
+        run: npx tsc --noEmit
       - name: Run tests
         run: npm test

@@ -9,12 +9,14 @@ Usage:
 
 import argparse
 import logging
+import os
 import signal
 import sys
 
 import uvicorn
 
 from . import config
+from .logging_config import configure_logging
 
 
 def main() -> None:
@@ -28,6 +30,13 @@ def main() -> None:
         help="Use BrainFlow synthetic board (default: True)",
     )
     parser.add_argument("--log-level", type=str, default="INFO", help="Log level (default: INFO)")
+    parser.add_argument(
+        "--log-format",
+        type=str,
+        choices=["text", "json"],
+        default=os.environ.get("BCI_LOG_FORMAT", "text"),
+        help="Log output format (default: text, override with BCI_LOG_FORMAT=json)",
+    )
     parser.add_argument(
         "--record",
         type=str,
@@ -60,10 +69,7 @@ def main() -> None:
         # We only error if the user explicitly set --no-synthetic
         pass  # Allow it; replay ignores synthetic flag anyway
 
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+    configure_logging(level=args.log_level, fmt=args.log_format)
 
     # Import here to avoid circular imports and to pass flags
     from .classifier import create_classifier
