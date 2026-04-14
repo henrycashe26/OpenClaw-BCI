@@ -77,17 +77,25 @@ def compute_sample_entropy(data: np.ndarray) -> float:
 
 
 def compute_hurst_exponent(data: np.ndarray) -> float:
-    """Hurst exponent: long-range dependence of the signal.
+    """Long-range-dependence scaling exponent (DFA alpha).
 
-    Values near 0.5 indicate Brownian/random-walk behaviour; values > 0.5
-    indicate persistent (trending) behaviour; values < 0.5 indicate
-    anti-persistent (mean-reverting) behaviour.
+    Implemented via detrended fluctuation analysis, which is similar to
+    but NOT identical to the classical Hurst exponent H. For stationary
+    signals DFA alpha approximates H directly; for non-stationary
+    signals (e.g. Brownian motion / random walks) DFA alpha tends to
+    sit around 1.3-1.7 where classical H would give ~0.5.
+
+    Interpretation (rough):
+        alpha < 0.5  : anti-persistent (mean-reverting)
+        alpha ~ 0.5  : white noise
+        alpha ~ 1.0  : 1/f pink noise (typical for alert EEG)
+        alpha ~ 1.5  : Brownian motion (integrated white noise)
 
     Args:
         data: 1D or 2D array. 2D is averaged across channels.
 
     Returns:
-        Mean Hurst exponent across channels, or 0.0 if no usable data.
+        Mean DFA scaling exponent across channels, or 0.0 if no usable data.
     """
     if antropy is None:
         logger.warning("antropy not installed; returning 0.0 for Hurst exponent")

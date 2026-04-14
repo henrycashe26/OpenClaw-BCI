@@ -57,12 +57,15 @@ class TestSampleEntropy:
 
 
 class TestHurstExponent:
-    def test_random_walk_hurst_near_half(self):
-        # Brownian motion (cumulative sum of Gaussian) has H ~ 0.5
+    def test_random_walk_dfa_near_one_point_five(self):
+        # Brownian motion is the integral of white noise. Its DFA scaling
+        # exponent (what compute_hurst_exponent returns) sits around 1.5,
+        # not the classical Hurst H = 0.5. See the docstring on
+        # compute_hurst_exponent for the full explanation.
         rng = np.random.default_rng(SEED)
         walk = np.cumsum(rng.standard_normal(2000))
-        h = compute_hurst_exponent(walk)
-        assert 0.3 < h < 0.7
+        alpha = compute_hurst_exponent(walk)
+        assert 1.2 < alpha < 1.8
 
     def test_returns_float(self):
         h = compute_hurst_exponent(_random(1000))
