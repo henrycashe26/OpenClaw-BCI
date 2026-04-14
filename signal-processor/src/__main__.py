@@ -21,8 +21,12 @@ from .logging_config import configure_logging
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="BCI Signal Processor + State Server")
-    parser.add_argument("--port", type=int, default=config.PORT, help=f"Server port (default: {config.PORT})")
-    parser.add_argument("--host", type=str, default=config.HOST, help=f"Server host (default: {config.HOST})")
+    parser.add_argument(
+        "--port", type=int, default=config.PORT, help=f"Server port (default: {config.PORT})"
+    )
+    parser.add_argument(
+        "--host", type=str, default=config.HOST, help=f"Server host (default: {config.HOST})"
+    )
     parser.add_argument(
         "--synthetic",
         action=argparse.BooleanOptionalAction,
@@ -73,9 +77,9 @@ def main() -> None:
 
     # Import here to avoid circular imports and to pass flags
     from .classifier import create_classifier
-    from .server import create_app
     from .recorder import SessionRecorder
     from .replayer import SessionReplayer
+    from .server import create_app
     from .state_manager import StateManager
     from .storage import Storage
 
@@ -95,9 +99,7 @@ def main() -> None:
     # focus curve). Off by default to keep the zero-config experience.
     if config.ENABLE_PERSISTENCE:
         storage = Storage(config.DB_PATH)
-        logging.getLogger(__name__).info(
-            "Persistence enabled (BCI_DB_PATH=%s)", config.DB_PATH
-        )
+        logging.getLogger(__name__).info("Persistence enabled (BCI_DB_PATH=%s)", config.DB_PATH)
 
     if args.replay:
         # In replay mode, the replayer and server must share the same StateManager.

@@ -22,19 +22,21 @@ def client_and_storage():
 def _feed_phase(sm: StateManager, attention: float, count: int) -> None:
     """Push `count` state samples with a given attention into the manager."""
     for _ in range(count):
-        sm.update_state({
-            "timestamp_unix_ms": 0,
-            "session_id": "s",
-            "device_id": "d",
-            "state": {"primary": "focused", "confidence": 0.8},
-            "scores": {
-                "attention": attention,
-                "relaxation": 0.5,
-                "cognitive_load": 0.5,
-            },
-            "signal_quality": 0.9,
-            "natural_language_summary": "",
-        })
+        sm.update_state(
+            {
+                "timestamp_unix_ms": 0,
+                "session_id": "s",
+                "device_id": "d",
+                "state": {"primary": "focused", "confidence": 0.8},
+                "scores": {
+                    "attention": attention,
+                    "relaxation": 0.5,
+                    "cognitive_load": 0.5,
+                },
+                "signal_quality": 0.9,
+                "natural_language_summary": "",
+            }
+        )
 
 
 class TestCalibrationStart:

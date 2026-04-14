@@ -62,7 +62,7 @@ class TestSessionRecorder:
             assert not recorder.is_recording
 
             # Verify file contents
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 lines = [line.strip() for line in f if line.strip()]
 
             assert len(lines) == 3
@@ -110,7 +110,7 @@ class TestSessionRecorder:
             recorder.record(_make_state(1000, "focused"))
 
             # Read file while recorder is still open
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             assert len(content.strip()) > 0
             parsed = json.loads(content.strip())
@@ -264,11 +264,11 @@ class TestRoundTrip:
             assert state["session_id"] == "session-test"
 
             # Verify recorded file matches original states
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 lines = [json.loads(line) for line in f if line.strip()]
 
             assert len(lines) == len(original_states)
-            for recorded, original in zip(lines, original_states):
+            for recorded, original in zip(lines, original_states, strict=False):
                 assert recorded["timestamp_unix_ms"] == original["timestamp_unix_ms"]
                 assert recorded["state"]["primary"] == original["state"]["primary"]
                 assert recorded["scores"] == original["scores"]

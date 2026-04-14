@@ -1,17 +1,16 @@
 """Tests for BCIReader and _generate_nl_summary in brainflow_reader module."""
 
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 
 from src.brainflow_reader import BCIReader, _generate_nl_summary
 from src.state_manager import StateManager
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_state_manager() -> MagicMock:
     """Return a lightweight mock StateManager."""
@@ -23,6 +22,7 @@ def _make_state_manager() -> MagicMock:
 # ---------------------------------------------------------------------------
 # _generate_nl_summary tests
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateNlSummary:
     def test_good_signal_quality(self):
@@ -117,7 +117,7 @@ class TestBCIReaderInit:
         sm = _make_state_manager()
         reader = BCIReader(sm, synthetic=True)
         assert reader._session_id.startswith("session-")
-        hex_part = reader._session_id[len("session-"):]
+        hex_part = reader._session_id[len("session-") :]
         assert len(hex_part) == 12
         int(hex_part, 16)  # should not raise
 

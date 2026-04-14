@@ -1,7 +1,6 @@
 """Tests for HeuristicClassifier, MLClassifier, and create_classifier factory."""
 
 import os
-import tempfile
 
 import joblib
 import numpy as np
@@ -127,6 +126,7 @@ class TestHeuristicClassifier:
     def test_confidence_in_range(self, classifier):
         """Confidence should always be in [0, 1]."""
         import random
+
         random.seed(42)
         for _ in range(50):
             bp = {b: random.uniform(0, 10) for b in ("delta", "theta", "alpha", "beta", "gamma")}
@@ -143,6 +143,7 @@ class TestHeuristicClassifier:
 # ---------------------------------------------------------------------------
 # MLClassifier tests
 # ---------------------------------------------------------------------------
+
 
 def _train_tiny_model(tmp_path: str) -> str:
     """Train a minimal RF model and save it, returning the model path."""

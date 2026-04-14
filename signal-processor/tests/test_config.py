@@ -5,9 +5,6 @@ correct types and defaults, and that derived values are computed correctly.
 """
 
 import importlib
-import os
-
-import pytest
 
 
 class TestDefaults:

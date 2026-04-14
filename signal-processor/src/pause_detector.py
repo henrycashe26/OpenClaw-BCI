@@ -8,7 +8,7 @@ Detects three types of pause triggers:
 
 import time
 from collections import deque
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -48,14 +48,10 @@ class PauseDetector:
         self._clench_start_ms: int = 0
 
         # Drowsiness tracking
-        self._attention_history: deque[float] = deque(
-            maxlen=config.DROWSINESS_WINDOW_SIZE
-        )
+        self._attention_history: deque[float] = deque(maxlen=config.DROWSINESS_WINDOW_SIZE)
 
         # Headset removal tracking
-        self._quality_history: deque[float] = deque(
-            maxlen=config.HEADSET_REMOVED_WINDOW_SIZE
-        )
+        self._quality_history: deque[float] = deque(maxlen=config.HEADSET_REMOVED_WINDOW_SIZE)
 
         # Pause state
         self._paused: bool = False
@@ -102,9 +98,7 @@ class PauseDetector:
 
         # EMA with alpha = 0.05 (slow adaptation)
         alpha = 0.05
-        self._gamma_baseline = (
-            alpha * gamma_power + (1 - alpha) * self._gamma_baseline
-        )
+        self._gamma_baseline = alpha * gamma_power + (1 - alpha) * self._gamma_baseline
         self._gamma_baseline_count += 1
 
         # Need some baseline samples before detecting
@@ -161,10 +155,7 @@ class PauseDetector:
         if len(self._quality_history) < config.HEADSET_REMOVED_WINDOW_SIZE:
             return False
 
-        return all(
-            q < config.HEADSET_REMOVED_QUALITY_THRESHOLD
-            for q in self._quality_history
-        )
+        return all(q < config.HEADSET_REMOVED_QUALITY_THRESHOLD for q in self._quality_history)
 
     def update(
         self,
@@ -209,9 +200,7 @@ class PauseDetector:
             # Check for double clench pattern
             now_s = now_ms / 1000.0
             recent_clenches = [
-                t
-                for t in self._clench_times
-                if (now_s - t) <= config.CLENCH_WINDOW_S
+                t for t in self._clench_times if (now_s - t) <= config.CLENCH_WINDOW_S
             ]
             if len(recent_clenches) >= 2:
                 self._paused = True

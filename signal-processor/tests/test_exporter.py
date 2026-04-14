@@ -22,7 +22,11 @@ def _sample_state(ts: int = 1_000_000_000_000, primary: str = "focused") -> dict
         "state": {"primary": primary, "confidence": 0.85},
         "scores": {"attention": 0.75, "relaxation": 0.2, "cognitive_load": 0.6},
         "band_powers": {
-            "delta": 1.1, "theta": 2.2, "alpha": 3.3, "beta": 4.4, "gamma": 5.5,
+            "delta": 1.1,
+            "theta": 2.2,
+            "alpha": 3.3,
+            "beta": 4.4,
+            "gamma": 5.5,
         },
         "signal_quality": 0.9,
         "artifact_probability": 0.1,
@@ -98,7 +102,7 @@ class TestExportCsv:
         count = export_csv(str(input_path), str(output_path))
         assert count == 2
 
-        with open(output_path, "r") as f:
+        with open(output_path) as f:
             reader = csv.DictReader(f)
             rows = list(reader)
         assert len(rows) == 2
@@ -125,7 +129,7 @@ class TestExportCsv:
 
         export_csv(str(input_path), str(output_path))
 
-        with open(output_path, "r") as f:
+        with open(output_path) as f:
             reader = csv.DictReader(f)
             row = next(reader)
         assert float(row["attention"]) == 0.75

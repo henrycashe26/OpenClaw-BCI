@@ -1,11 +1,11 @@
 """Tests for Continuous Wavelet Transform based band powers."""
 
 import numpy as np
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
-from src.dsp import compute_band_powers_wavelet, BANDS
+from src.dsp import BANDS, compute_band_powers_wavelet
 
 
 def _sine(freq_hz: float, duration_s: float = 2.0, sample_rate: int = 250) -> np.ndarray:
@@ -22,7 +22,7 @@ class TestWaveletShape:
     def test_values_are_floats(self):
         data = _sine(10)
         result = compute_band_powers_wavelet(data, sample_rate=250)
-        for band, value in result.items():
+        for _band, value in result.items():
             assert isinstance(value, float)
 
     def test_values_are_non_negative(self):
@@ -80,14 +80,16 @@ class TestWaveletPropertyBased:
             dtype=np.float64,
             shape=st.integers(min_value=50, max_value=500),
             elements=st.floats(
-                min_value=-100.0, max_value=100.0,
-                allow_nan=False, allow_infinity=False,
+                min_value=-100.0,
+                max_value=100.0,
+                allow_nan=False,
+                allow_infinity=False,
             ),
         )
     )
     @settings(max_examples=30, deadline=None)
     def test_always_non_negative_and_finite(self, data):
         result = compute_band_powers_wavelet(data, sample_rate=250)
-        for band, value in result.items():
+        for _band, value in result.items():
             assert value >= 0.0
             assert np.isfinite(value)

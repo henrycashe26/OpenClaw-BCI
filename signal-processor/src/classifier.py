@@ -173,8 +173,15 @@ class MLClassifier:
 
     # Feature vector order -- must match train_model.py
     FEATURE_NAMES = (
-        "delta", "theta", "alpha", "beta", "gamma",
-        "attention", "relaxation", "cognitive_load", "signal_quality",
+        "delta",
+        "theta",
+        "alpha",
+        "beta",
+        "gamma",
+        "attention",
+        "relaxation",
+        "cognitive_load",
+        "signal_quality",
     )
 
     # Label order used during training -- must match train_model.py
@@ -200,7 +207,9 @@ class MLClassifier:
             self._classes = list(self._model.classes_)
             logger.info("Loaded ML classifier from %s (classes: %s)", model_path, self._classes)
         except Exception:
-            logger.exception("Failed to load ML model from %s -- falling back to heuristic", model_path)
+            logger.exception(
+                "Failed to load ML model from %s -- falling back to heuristic", model_path
+            )
             self._fallback = HeuristicClassifier()
 
     def classify(
@@ -213,7 +222,11 @@ class MLClassifier:
     ) -> ClassificationResult:
         if self._fallback is not None:
             return self._fallback.classify(
-                band_powers, attention, relaxation, cognitive_load, signal_quality,
+                band_powers,
+                attention,
+                relaxation,
+                cognitive_load,
+                signal_quality,
             )
 
         # Low signal quality guard (same as heuristic)
@@ -222,22 +235,26 @@ class MLClassifier:
 
         import numpy as np
 
-        feature_vector = np.array([[
-            band_powers.get("delta", 0.0),
-            band_powers.get("theta", 0.0),
-            band_powers.get("alpha", 0.0),
-            band_powers.get("beta", 0.0),
-            band_powers.get("gamma", 0.0),
-            attention,
-            relaxation,
-            cognitive_load,
-            signal_quality,
-        ]])
+        feature_vector = np.array(
+            [
+                [
+                    band_powers.get("delta", 0.0),
+                    band_powers.get("theta", 0.0),
+                    band_powers.get("alpha", 0.0),
+                    band_powers.get("beta", 0.0),
+                    band_powers.get("gamma", 0.0),
+                    attention,
+                    relaxation,
+                    cognitive_load,
+                    signal_quality,
+                ]
+            ]
+        )
 
         probas = self._model.predict_proba(feature_vector)[0]
 
         # Pair classes with probabilities, sort descending
-        ranked = sorted(zip(self._classes, probas), key=lambda x: x[1], reverse=True)
+        ranked = sorted(zip(self._classes, probas, strict=False), key=lambda x: x[1], reverse=True)
 
         primary_state = ranked[0][0]
         primary_prob = float(ranked[0][1])

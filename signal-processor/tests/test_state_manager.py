@@ -4,11 +4,8 @@ Verifies thread-safe state storage, staleness tracking, session management,
 device connection status, and state-change callbacks.
 """
 
-import threading
 import time
 from unittest.mock import MagicMock
-
-import pytest
 
 from src.state_manager import StateManager
 

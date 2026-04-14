@@ -8,9 +8,13 @@ import logging
 import threading
 import time
 import uuid
+from typing import TYPE_CHECKING
 
 import numpy as np
-from brainflow.board_shim import BoardShim, BrainFlowInputParams, BoardIds
+from brainflow.board_shim import BoardIds, BoardShim, BrainFlowInputParams
+
+if TYPE_CHECKING:
+    from .recorder import SessionRecorder
 
 from . import config
 from .classifier import Classifier, HeuristicClassifier
@@ -72,7 +76,9 @@ class BCIReader:
         self._state_manager = state_manager
         self._synthetic = synthetic
         self._recorder = recorder
-        self._classifier: Classifier = classifier if classifier is not None else HeuristicClassifier()
+        self._classifier: Classifier = (
+            classifier if classifier is not None else HeuristicClassifier()
+        )
         self._pause_detector = pause_detector
         self._session_id = f"session-{uuid.uuid4().hex[:12]}"
 
@@ -94,14 +100,20 @@ class BCIReader:
 
     def start(self) -> None:
         """Prepare and start the BrainFlow session, launch background thread."""
-        logger.info("Starting BrainFlow session (board_id=%d, synthetic=%s)", self._board_id, self._synthetic)
+        logger.info(
+            "Starting BrainFlow session (board_id=%d, synthetic=%s)",
+            self._board_id,
+            self._synthetic,
+        )
         self._board.prepare_session()
         self._eeg_channels = BoardShim.get_eeg_channels(self._board_id)
         self._board.start_stream()
         self._state_manager.device_connected = True
 
         self._running = True
-        self._thread = threading.Thread(target=self._acquisition_loop, daemon=True, name="bci-reader")
+        self._thread = threading.Thread(
+            target=self._acquisition_loop, daemon=True, name="bci-reader"
+        )
         self._thread.start()
         logger.info("BrainFlow streaming started. EEG channels: %s", self._eeg_channels)
 

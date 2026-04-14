@@ -5,7 +5,6 @@ import pytest
 
 from src.microstates import MicrostateAnalyzer
 
-
 SEED = 42
 
 
@@ -55,7 +54,7 @@ class TestMicrostateAnalyzerTransform:
         a.fit(data)
         labels = a.transform(data)
         assert len(labels) == data.shape[1]
-        assert all(0 <= l < 4 for l in labels)
+        assert all(0 <= label < 4 for label in labels)
 
     def test_transform_before_fit_raises(self):
         a = MicrostateAnalyzer(k=4)

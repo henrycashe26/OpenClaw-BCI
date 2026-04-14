@@ -49,9 +49,7 @@ class TestFocusCurveStorage:
         assert all(b["n_samples"] == 0 for b in curve["hours"])
 
     def test_single_sample_at_10am_populates_bucket(self, storage):
-        storage.insert_state_sample(
-            "sess1", _state(0.85, DAY_START_MS + 10 * HOUR_MS)
-        )
+        storage.insert_state_sample("sess1", _state(0.85, DAY_START_MS + 10 * HOUR_MS))
         curve = storage.focus_curve(days=7, anchor_ms=DAY_START_MS + 2 * 86_400_000)
         hour_10 = next(b for b in curve["hours"] if b["hour"] == 10)
         assert hour_10["attention_mean"] == pytest.approx(0.85)
@@ -59,9 +57,7 @@ class TestFocusCurveStorage:
 
     def test_bucket_averages_across_days(self, storage):
         # Two samples at 10am on consecutive days: 0.7 and 0.9 -> mean 0.8
-        storage.insert_state_sample(
-            "sess1", _state(0.7, DAY_START_MS + 10 * HOUR_MS)
-        )
+        storage.insert_state_sample("sess1", _state(0.7, DAY_START_MS + 10 * HOUR_MS))
         storage.insert_state_sample(
             "sess1",
             _state(0.9, DAY_START_MS + 10 * HOUR_MS + 86_400_000),
@@ -75,14 +71,20 @@ class TestFocusCurveStorage:
         # Build a clear bimodal curve: peaks at 10am and 4pm, trough at 2pm.
         # Use broad, well-separated peaks so prominence filtering passes.
         profile = {
-            8: 0.60, 9: 0.70, 10: 0.90, 11: 0.70, 12: 0.55,
-            13: 0.45, 14: 0.30, 15: 0.55,
-            16: 0.85, 17: 0.70, 18: 0.55,
+            8: 0.60,
+            9: 0.70,
+            10: 0.90,
+            11: 0.70,
+            12: 0.55,
+            13: 0.45,
+            14: 0.30,
+            15: 0.55,
+            16: 0.85,
+            17: 0.70,
+            18: 0.55,
         }
         for hour, attn in profile.items():
-            storage.insert_state_sample(
-                "sess1", _state(attn, DAY_START_MS + hour * HOUR_MS)
-            )
+            storage.insert_state_sample("sess1", _state(attn, DAY_START_MS + hour * HOUR_MS))
 
         curve = storage.focus_curve(days=7, anchor_ms=DAY_START_MS + 2 * 86_400_000)
         peak_hours = {p["hour"] for p in curve["peaks"]}
@@ -92,9 +94,7 @@ class TestFocusCurveStorage:
         # Peak at 10, trough at 14
         profile = {8: 0.55, 9: 0.7, 10: 0.9, 11: 0.7, 12: 0.5, 13: 0.4, 14: 0.2, 15: 0.4, 16: 0.6}
         for hour, attn in profile.items():
-            storage.insert_state_sample(
-                "sess1", _state(attn, DAY_START_MS + hour * HOUR_MS)
-            )
+            storage.insert_state_sample("sess1", _state(attn, DAY_START_MS + hour * HOUR_MS))
         curve = storage.focus_curve(days=7, anchor_ms=DAY_START_MS + 2 * 86_400_000)
         assert curve["trough"] is not None
         assert curve["trough"]["hour"] == 14
@@ -105,9 +105,7 @@ class TestFocusCurveStorage:
         storage.insert_state_sample("sess1", _state(0.9, old_ts))
         # With 7-day lookback from an anchor just after DAY_START_MS,
         # the 10-day-old sample should be excluded.
-        curve = storage.focus_curve(
-            days=7, anchor_ms=DAY_START_MS + 1 * HOUR_MS
-        )
+        curve = storage.focus_curve(days=7, anchor_ms=DAY_START_MS + 1 * HOUR_MS)
         hour_10 = next(b for b in curve["hours"] if b["hour"] == 10)
         assert hour_10["n_samples"] == 0
 
@@ -118,9 +116,7 @@ class TestFocusCurveEndpoint:
         assert resp.status_code == 200
 
     def test_response_shape(self, client, storage):
-        storage.insert_state_sample(
-            "sess1", _state(0.85, DAY_START_MS + 10 * HOUR_MS)
-        )
+        storage.insert_state_sample("sess1", _state(0.85, DAY_START_MS + 10 * HOUR_MS))
         resp = client.get("/metrics/focus-curve")
         data = resp.json()
         assert "hours" in data

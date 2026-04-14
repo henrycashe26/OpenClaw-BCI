@@ -130,9 +130,7 @@ class TestEvictStaleSessions:
         session._last_activity_ms = 1_000_000
         sessions = {"alice": session}
         # now_ms is 10 seconds after last activity with a 5 second TTL -> stale
-        evicted = evict_stale_sessions(
-            sessions, ttl_seconds=5, now_ms=1_000_000 + 10_000
-        )
+        evicted = evict_stale_sessions(sessions, ttl_seconds=5, now_ms=1_000_000 + 10_000)
         assert evicted == ["alice"]
 
 

@@ -97,20 +97,18 @@ def _detect_peaks_and_trough(
     peaks = []
     for idx, bucket in enumerate(filled):
         prev_val = filled[idx - 1]["attention_mean"] if idx > 0 else float("-inf")
-        next_val = (
-            filled[idx + 1]["attention_mean"]
-            if idx + 1 < len(filled)
-            else float("-inf")
-        )
+        next_val = filled[idx + 1]["attention_mean"] if idx + 1 < len(filled) else float("-inf")
         if (
             bucket["attention_mean"] > prev_val
             and bucket["attention_mean"] > next_val
             and bucket["attention_mean"] - global_min >= min_prominence
         ):
-            peaks.append({
-                "hour": bucket["hour"],
-                "attention_mean": bucket["attention_mean"],
-            })
+            peaks.append(
+                {
+                    "hour": bucket["hour"],
+                    "attention_mean": bucket["attention_mean"],
+                }
+            )
 
     trough_bucket = min(filled, key=lambda b: b["attention_mean"])
     trough = {
@@ -204,9 +202,7 @@ class Storage:
             "metadata": json.loads(row["metadata_json"]) if row["metadata_json"] else None,
         }
 
-    def update_session_metadata(
-        self, session_id: str, metadata: dict[str, Any]
-    ) -> None:
+    def update_session_metadata(self, session_id: str, metadata: dict[str, Any]) -> None:
         with self._lock:
             self._conn.execute(
                 "UPDATE sessions SET metadata_json = ? WHERE session_id = ?",
@@ -217,22 +213,14 @@ class Storage:
     def drop_session(self, session_id: str) -> None:
         """Delete a session and all its samples and events."""
         with self._lock:
-            self._conn.execute(
-                "DELETE FROM state_samples WHERE session_id = ?", (session_id,)
-            )
-            self._conn.execute(
-                "DELETE FROM events WHERE session_id = ?", (session_id,)
-            )
-            self._conn.execute(
-                "DELETE FROM sessions WHERE session_id = ?", (session_id,)
-            )
+            self._conn.execute("DELETE FROM state_samples WHERE session_id = ?", (session_id,))
+            self._conn.execute("DELETE FROM events WHERE session_id = ?", (session_id,))
+            self._conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
             self._conn.commit()
 
     # ─── State samples ───────────────────────────────────────────────────────
 
-    def insert_state_sample(
-        self, session_id: str, bci_state: dict[str, Any]
-    ) -> None:
+    def insert_state_sample(self, session_id: str, bci_state: dict[str, Any]) -> None:
         """Persist one BCIState dict as a row in state_samples."""
         timestamp_ms = int(bci_state.get("timestamp_unix_ms") or _now_ms())
         state = bci_state.get("state") or {}
@@ -296,9 +284,7 @@ class Storage:
                 "cognitive_load": row["cognitive_load"],
                 "signal_quality": row["signal_quality"],
                 "band_powers": (
-                    json.loads(row["band_powers_json"])
-                    if row["band_powers_json"]
-                    else None
+                    json.loads(row["band_powers_json"]) if row["band_powers_json"] else None
                 ),
             }
             for row in rows
@@ -330,10 +316,7 @@ class Storage:
         to_ms: int | None = None,
         event_type: str | None = None,
     ) -> list[dict[str, Any]]:
-        query = (
-            "SELECT timestamp_ms, event_type, payload_json "
-            "FROM events WHERE session_id = ?"
-        )
+        query = "SELECT timestamp_ms, event_type, payload_json FROM events WHERE session_id = ?"
         params: list[Any] = [session_id]
         if from_ms is not None:
             query += " AND timestamp_ms >= ?"
@@ -353,9 +336,7 @@ class Storage:
             {
                 "timestamp_ms": row["timestamp_ms"],
                 "event_type": row["event_type"],
-                "payload": (
-                    json.loads(row["payload_json"]) if row["payload_json"] else None
-                ),
+                "payload": (json.loads(row["payload_json"]) if row["payload_json"] else None),
             }
             for row in rows
         ]
@@ -392,8 +373,7 @@ class Storage:
         """
         if group_by not in self._BUCKET_MS:
             raise ValueError(
-                f"Unsupported group_by: {group_by!r}. "
-                f"Valid: {sorted(self._BUCKET_MS)}"
+                f"Unsupported group_by: {group_by!r}. Valid: {sorted(self._BUCKET_MS)}"
             )
         bucket_ms = self._BUCKET_MS[group_by]
 
@@ -448,14 +428,14 @@ class Storage:
         bucket_list = []
         for bucket_start in sorted(buckets.keys()):
             bucket_rows = buckets[bucket_start]
-            bucket_list.append({
-                "bucket_start_ms": bucket_start,
-                "attention_mean": _mean([r["attention"] for r in bucket_rows]),
-                "cognitive_load_mean": _mean(
-                    [r["cognitive_load"] for r in bucket_rows]
-                ),
-                "sample_count": len(bucket_rows),
-            })
+            bucket_list.append(
+                {
+                    "bucket_start_ms": bucket_start,
+                    "attention_mean": _mean([r["attention"] for r in bucket_rows]),
+                    "cognitive_load_mean": _mean([r["cognitive_load"] for r in bucket_rows]),
+                    "sample_count": len(bucket_rows),
+                }
+            )
 
         return {
             "range": {"from_ms": from_ms, "to_ms": to_ms},
@@ -509,17 +489,21 @@ class Storage:
         hours = []
         for hour, values in enumerate(buckets):
             if values:
-                hours.append({
-                    "hour": hour,
-                    "attention_mean": sum(values) / len(values),
-                    "n_samples": len(values),
-                })
+                hours.append(
+                    {
+                        "hour": hour,
+                        "attention_mean": sum(values) / len(values),
+                        "n_samples": len(values),
+                    }
+                )
             else:
-                hours.append({
-                    "hour": hour,
-                    "attention_mean": None,
-                    "n_samples": 0,
-                })
+                hours.append(
+                    {
+                        "hour": hour,
+                        "attention_mean": None,
+                        "n_samples": 0,
+                    }
+                )
 
         peaks, trough = _detect_peaks_and_trough(hours)
 
@@ -533,9 +517,7 @@ class Storage:
 
     # ─── Calibration baselines ───────────────────────────────────────────────
 
-    def save_baseline(
-        self, user_id: str, thresholds: dict[str, Any]
-    ) -> None:
+    def save_baseline(self, user_id: str, thresholds: dict[str, Any]) -> None:
         with self._lock:
             self._conn.execute(
                 "INSERT OR REPLACE INTO calibration_baselines "

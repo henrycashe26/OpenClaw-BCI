@@ -28,9 +28,7 @@ _STANDARD_NETWORKS = [
 ]
 
 
-def _bandpass(
-    data: np.ndarray, sample_rate: int, band: tuple[float, float]
-) -> np.ndarray:
+def _bandpass(data: np.ndarray, sample_rate: int, band: tuple[float, float]) -> np.ndarray:
     """Simple FFT-based bandpass: zero out coefficients outside the band."""
     if data.size == 0:
         return data

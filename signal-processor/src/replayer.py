@@ -6,7 +6,6 @@ Preserves original timing between states.
 import json
 import logging
 import threading
-import time
 from typing import Any
 
 from .state_manager import StateManager
@@ -33,7 +32,7 @@ class SessionReplayer:
     def start(self) -> None:
         """Launch the replay background thread."""
         # Count total lines for progress logging
-        with open(self._file_path, "r", encoding="utf-8") as f:
+        with open(self._file_path, encoding="utf-8") as f:
             self._total_lines = sum(1 for line in f if line.strip())
 
         if self._total_lines == 0:
@@ -46,9 +45,7 @@ class SessionReplayer:
         self._done = False
         self._stop_event.clear()
 
-        self._thread = threading.Thread(
-            target=self._replay_loop, daemon=True, name="bci-replayer"
-        )
+        self._thread = threading.Thread(target=self._replay_loop, daemon=True, name="bci-replayer")
         self._thread.start()
 
     def stop(self) -> None:
@@ -70,7 +67,7 @@ class SessionReplayer:
         count = 0
 
         try:
-            with open(self._file_path, "r", encoding="utf-8") as f:
+            with open(self._file_path, encoding="utf-8") as f:
                 for line in f:
                     if self._stop_event.is_set():
                         break
@@ -97,9 +94,7 @@ class SessionReplayer:
 
                     # Log progress every 10 states or on the last one
                     if count % 10 == 0 or count == self._total_lines:
-                        logger.info(
-                            "Replaying state %d of %d...", count, self._total_lines
-                        )
+                        logger.info("Replaying state %d of %d...", count, self._total_lines)
 
         except Exception:
             logger.error("Error during replay", exc_info=True)

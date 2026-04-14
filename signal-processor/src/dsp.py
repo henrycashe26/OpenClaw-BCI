@@ -26,7 +26,9 @@ def _band_power(freqs: np.ndarray, psd: np.ndarray, low: float, high: float) -> 
     return float(np.mean(psd[mask]))
 
 
-def compute_band_powers(data: np.ndarray, sample_rate: int = config.SAMPLE_RATE) -> dict[str, float]:
+def compute_band_powers(
+    data: np.ndarray, sample_rate: int = config.SAMPLE_RATE
+) -> dict[str, float]:
     """Compute power spectral density per frequency band using Welch's method.
 
     Args:
@@ -114,7 +116,7 @@ def _morlet_wavelet(
     """
     t = np.arange(-duration_s / 2, duration_s / 2, 1 / sample_rate)
     sigma = n_cycles / (2 * np.pi * freq_hz)
-    envelope = np.exp(-(t ** 2) / (2 * sigma ** 2))
+    envelope = np.exp(-(t**2) / (2 * sigma**2))
     oscillation = np.exp(1j * 2 * np.pi * freq_hz * t)
     wavelet = envelope * oscillation
     # Normalise so the wavelet has unit L2 norm
@@ -257,7 +259,9 @@ def compute_cognitive_load(band_powers: dict[str, float]) -> float:
     return float(np.clip(score, 0.0, 1.0))
 
 
-def estimate_artifact_probability(data: np.ndarray, threshold_uv: float = config.ARTIFACT_AMPLITUDE_UV) -> float:
+def estimate_artifact_probability(
+    data: np.ndarray, threshold_uv: float = config.ARTIFACT_AMPLITUDE_UV
+) -> float:
     """Estimate probability that the window contains artifacts.
 
     Uses amplitude threshold: samples exceeding threshold_uv are likely artifacts

@@ -3,8 +3,6 @@
 import json
 import logging
 
-import pytest
-
 from src.logging_config import JsonFormatter, configure_logging
 
 
@@ -90,6 +88,7 @@ class TestJsonFormatter:
             raise ValueError("boom")
         except ValueError:
             import sys
+
             record = logging.LogRecord(
                 name="test",
                 level=logging.ERROR,

@@ -77,9 +77,7 @@ def compute_flow_probability(
     # The supporting score weights sustained focus and moderate state
     # highest - stability matters more than exact load level.
     supporting_score = (
-        0.40 * relaxation_component
-        + 0.20 * load_component
-        + 0.40 * stability_component
+        0.40 * relaxation_component + 0.20 * load_component + 0.40 * stability_component
     )
 
     flow = attention_component * supporting_score

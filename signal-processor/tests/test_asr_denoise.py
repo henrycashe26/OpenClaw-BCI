@@ -58,7 +58,7 @@ class TestASRDenoiserTransform:
         cleaned = denoiser.transform(data)
         # Reasonably close reconstruction - ASR is covariance-whitening
         mse = np.mean((cleaned - data) ** 2)
-        baseline_variance = np.mean(data ** 2)
+        baseline_variance = np.mean(data**2)
         assert mse / baseline_variance < 0.1
 
     def test_transform_reduces_large_artifact_variance(self):

@@ -184,7 +184,5 @@ class TestCompareEndpoint:
         sm.device_connected = True
         app = create_app(synthetic=True, state_manager=sm)
         client = TestClient(app)
-        resp = client.get(
-            "/metrics/compare", params={"from_ms": 0, "to_ms": 1000}
-        )
+        resp = client.get("/metrics/compare", params={"from_ms": 0, "to_ms": 1000})
         assert resp.status_code == 503

@@ -25,8 +25,15 @@ logger = logging.getLogger(__name__)
 
 # Feature vector order -- must match MLClassifier.FEATURE_NAMES
 FEATURE_NAMES = (
-    "delta", "theta", "alpha", "beta", "gamma",
-    "attention", "relaxation", "cognitive_load", "signal_quality",
+    "delta",
+    "theta",
+    "alpha",
+    "beta",
+    "gamma",
+    "attention",
+    "relaxation",
+    "cognitive_load",
+    "signal_quality",
 )
 
 # Valid states for training labels
@@ -47,7 +54,7 @@ def load_sessions(file_paths: list[str]) -> tuple[np.ndarray, np.ndarray]:
 
     for path in file_paths:
         logger.info("Reading %s", path)
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             for line_num, line in enumerate(f, 1):
                 line = line.strip()
                 if not line:
@@ -101,6 +108,7 @@ def generate_synthetic_session(seconds: int, output_jsonl: str) -> str:
     """
     from brainflow.board_shim import BoardIds, BoardShim, BrainFlowInputParams
 
+    from . import config
     from .classifier import HeuristicClassifier
     from .dsp import (
         assess_signal_quality,
@@ -111,7 +119,6 @@ def generate_synthetic_session(seconds: int, output_jsonl: str) -> str:
         estimate_artifact_probability,
         sanitize_data,
     )
-    from . import config
 
     logger.info("Generating synthetic session for %d seconds -> %s", seconds, output_jsonl)
 
@@ -208,7 +215,7 @@ def train_and_save(
     unique_labels = np.unique(labels)
     logger.info("Training samples: %d", len(labels))
     logger.info("Classes: %s", list(unique_labels))
-    logger.info("Distribution: %s", dict(zip(*np.unique(labels, return_counts=True))))
+    logger.info("Distribution: %s", dict(zip(*np.unique(labels, return_counts=True), strict=False)))
 
     # If we have very few samples, use a smaller test split
     if len(labels) < 10:
@@ -217,7 +224,11 @@ def train_and_save(
         X_test, y_test = features, labels
     else:
         X_train, X_test, y_train, y_test = train_test_split(
-            features, labels, test_size=0.2, random_state=42, stratify=labels,
+            features,
+            labels,
+            test_size=0.2,
+            random_state=42,
+            stratify=labels,
         )
 
     model = RandomForestClassifier(n_estimators=100, random_state=42)
@@ -279,7 +290,8 @@ def main() -> None:
 
     if args.generate_synthetic:
         synthetic_path = os.path.join(
-            os.path.dirname(args.output) or ".", "_synthetic_session.jsonl",
+            os.path.dirname(args.output) or ".",
+            "_synthetic_session.jsonl",
         )
         generate_synthetic_session(seconds=args.seconds, output_jsonl=synthetic_path)
         input_files.append(synthetic_path)

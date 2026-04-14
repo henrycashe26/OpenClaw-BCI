@@ -4,7 +4,6 @@ Key test: a 10Hz sine wave should produce high alpha band power.
 """
 
 import numpy as np
-import pytest
 
 from src.dsp import (
     assess_signal_quality,
@@ -15,7 +14,6 @@ from src.dsp import (
     estimate_artifact_probability,
     sanitize_data,
 )
-
 
 SAMPLE_RATE = 250
 

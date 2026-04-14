@@ -5,7 +5,6 @@ import pytest
 
 from src.preprocessing import ICADenoiser
 
-
 SAMPLE_RATE = 250
 SEED = 42
 

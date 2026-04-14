@@ -71,9 +71,7 @@ class WebhookManager:
         with self._lock:
             return [wh.to_dict() for wh in self._webhooks]
 
-    def check_and_fire(
-        self, old_state: dict[str, Any], new_state: dict[str, Any]
-    ) -> None:
+    def check_and_fire(self, old_state: dict[str, Any], new_state: dict[str, Any]) -> None:
         """Check filters and fire matching webhooks for a state transition.
 
         Called from the acquisition thread. Webhook delivery is offloaded
@@ -103,9 +101,7 @@ class WebhookManager:
                     wh.last_fired_at is not None
                     and (now_ms - wh.last_fired_at) < config.WEBHOOK_COOLDOWN_MS
                 ):
-                    logger.debug(
-                        "Webhook %s cooldown active, skipping", wh.id
-                    )
+                    logger.debug("Webhook %s cooldown active, skipping", wh.id)
                     continue
                 wh.last_fired_at = now_ms
                 targets.append((wh.id, wh.url))
@@ -123,9 +119,7 @@ class WebhookManager:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _matches_filters(
-        wh: _Webhook, new_primary: str, new_state: dict[str, Any]
-    ) -> bool:
+    def _matches_filters(wh: _Webhook, new_primary: str, new_state: dict[str, Any]) -> bool:
         """Return True if the webhook's filters match the transition."""
         filters = wh.filters
         if filters is None:

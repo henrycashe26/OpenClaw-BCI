@@ -1,8 +1,8 @@
 """Tests for signal complexity metrics (sample entropy, Hurst, Lempel-Ziv)."""
 
 import numpy as np
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from src.complexity import (

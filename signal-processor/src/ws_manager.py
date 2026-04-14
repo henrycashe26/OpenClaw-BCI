@@ -24,16 +24,12 @@ class WebSocketManager:
         """Accept and register a new WebSocket connection."""
         await ws.accept()
         self._connections.add(ws)
-        logger.info(
-            "WebSocket client connected (total: %d)", len(self._connections)
-        )
+        logger.info("WebSocket client connected (total: %d)", len(self._connections))
 
     def disconnect(self, ws: WebSocket) -> None:
         """Remove a WebSocket connection from the active set."""
         self._connections.discard(ws)
-        logger.info(
-            "WebSocket client disconnected (total: %d)", len(self._connections)
-        )
+        logger.info("WebSocket client disconnected (total: %d)", len(self._connections))
 
     async def broadcast(self, bci_state: dict[str, Any]) -> None:
         """Send a JSON-encoded state to all connected clients.

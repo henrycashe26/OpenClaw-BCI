@@ -59,9 +59,7 @@ class TrendTracker:
         Safe to call from the acquisition thread.
         """
         scores = bci_state.get("scores") or {}
-        timestamp_ms = int(
-            bci_state.get("timestamp_unix_ms") or (time.time() * 1000)
-        )
+        timestamp_ms = int(bci_state.get("timestamp_unix_ms") or (time.time() * 1000))
         attention = float(scores.get("attention", 0.0))
         cognitive_load = float(scores.get("cognitive_load", 0.0))
         relaxation = float(scores.get("relaxation", 0.5))
@@ -69,9 +67,7 @@ class TrendTracker:
         stress_proxy = max(0.0, min(1.0, 1.0 - relaxation))
 
         with self._lock:
-            self._samples.append(
-                (timestamp_ms, attention, cognitive_load, stress_proxy)
-            )
+            self._samples.append((timestamp_ms, attention, cognitive_load, stress_proxy))
             cutoff_ms = timestamp_ms - self._max_window_ms
             while self._samples and self._samples[0][0] < cutoff_ms:
                 self._samples.popleft()
@@ -118,11 +114,7 @@ class TrendTracker:
         # - 40% cognitive load (high load wears people out)
         # - 30% stress (sustained stress drains)
         # - 30% attention decline (low attention = tired)
-        fatigue_raw = (
-            0.4 * cognitive_load_10m
-            + 0.3 * stress_10m
-            + 0.3 * (1.0 - attention_10m)
-        )
+        fatigue_raw = 0.4 * cognitive_load_10m + 0.3 * stress_10m + 0.3 * (1.0 - attention_10m)
         fatigue_score = max(0.0, min(1.0, fatigue_raw))
 
         # Trend direction by comparing recent (1m) to baseline (10m) attention.
@@ -138,9 +130,9 @@ class TrendTracker:
         # "Current" load and relaxation are the 1m averages too.
         attention_values_1m = [s[1] for s in win_1m]
         if len(attention_values_1m) >= 2:
-            variance_1m = sum(
-                (v - attention_1m) ** 2 for v in attention_values_1m
-            ) / len(attention_values_1m)
+            variance_1m = sum((v - attention_1m) ** 2 for v in attention_values_1m) / len(
+                attention_values_1m
+            )
         else:
             variance_1m = 0.0
 

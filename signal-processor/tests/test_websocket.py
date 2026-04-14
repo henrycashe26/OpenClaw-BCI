@@ -8,15 +8,13 @@ import asyncio
 import json
 import time
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.server import create_app
 from src.state_manager import StateManager
 from src.ws_manager import WebSocketManager
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -97,7 +95,7 @@ class TestWebSocketConnect:
 
         # We connect; since sm has no data, no initial state is sent.
         # Verify by checking the connection is established and alive.
-        with client.websocket_connect("/ws") as ws:
+        with client.websocket_connect("/ws"):
             assert ws_mgr.connection_count >= 1
 
     def test_connect_after_state_exists_gets_current_state(self):

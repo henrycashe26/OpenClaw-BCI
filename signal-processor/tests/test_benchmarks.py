@@ -107,8 +107,13 @@ class TestClassifierBenchmarks:
             signal_quality=0.9,
         )
         assert result.primary in {
-            "focused", "relaxed", "stressed", "drowsy",
-            "meditative", "active", "unknown",
+            "focused",
+            "relaxed",
+            "stressed",
+            "drowsy",
+            "meditative",
+            "active",
+            "unknown",
         }
 
 
@@ -120,6 +125,7 @@ class TestFullPipelineBenchmark:
         This is the critical path that runs every WINDOW_STEP_MS (250ms default).
         Target: < 10ms total.
         """
+
         def pipeline():
             eeg = sanitize_data(synthetic_eeg_1s)
             quality = assess_signal_quality(eeg)

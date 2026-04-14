@@ -6,7 +6,6 @@ BrainFlow or a real HTTP server.
 
 import time
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.server import create_app
@@ -29,6 +28,7 @@ def _make_test_app():
     server_module._start_time = time.time()
 
     from fastapi import FastAPI
+
     from src.models import BCIStateModel, HealthResponse, StateResponse
 
     app = FastAPI()
@@ -216,7 +216,13 @@ class TestGetHealth:
         client, sm = _make_test_app()
         resp = client.get("/health")
         data = resp.json()
-        for field in ("status", "uptime_seconds", "device_connected", "session_id", "last_update_unix_ms"):
+        for field in (
+            "status",
+            "uptime_seconds",
+            "device_connected",
+            "session_id",
+            "last_update_unix_ms",
+        ):
             assert field in data
 
 
@@ -337,9 +343,7 @@ class TestCors:
                 headers={"Origin": "http://evil.example.com"},
             )
             assert resp.status_code == 200
-            assert "access-control-allow-origin" not in {
-                k.lower() for k in resp.headers.keys()
-            }
+            assert "access-control-allow-origin" not in {k.lower() for k in resp.headers.keys()}
         finally:
             config.CORS_ORIGINS = original_origins
 
@@ -359,9 +363,6 @@ class TestCors:
                 headers={"Origin": "http://localhost:3000"},
             )
             assert resp.status_code == 200
-            assert (
-                resp.headers.get("access-control-allow-origin")
-                == "http://localhost:3000"
-            )
+            assert resp.headers.get("access-control-allow-origin") == "http://localhost:3000"
         finally:
             config.CORS_ORIGINS = original_origins

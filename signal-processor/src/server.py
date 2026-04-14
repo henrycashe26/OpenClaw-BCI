@@ -13,12 +13,37 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+
+from . import config
+from .brainflow_reader import BCIReader
+from .calibration import (
+    CalibrationSession,
+    compute_baseline,
+    evict_stale_sessions,
+)
+from .classifier import Classifier
+from .models import (
+    BCIStateModel,
+    HealthResponse,
+    StateResponse,
+    WebhookInfo,
+    WebhookRegistration,
+)
+from .pause_detector import PauseDetector
+from .recorder import SessionRecorder
+from .replayer import SessionReplayer
+from .state_manager import StateManager
+from .storage import Storage
+from .trend_tracker import TrendTracker
+from .webhook_manager import WebhookManager
+from .ws_manager import WebSocketManager
+
+logger = logging.getLogger(__name__)
 
 
 class EventInput(BaseModel):
@@ -65,32 +90,6 @@ class AsrInput(BaseModel):
     data: list[list[float]]
     cutoff: float = Field(default=5.0, gt=0)
 
-from . import config
-from .brainflow_reader import BCIReader
-from .calibration import (
-    CalibrationSession,
-    VALID_PHASES,
-    compute_baseline,
-    evict_stale_sessions,
-)
-from .classifier import Classifier
-from .models import (
-    BCIStateModel,
-    HealthResponse,
-    StateResponse,
-    WebhookInfo,
-    WebhookRegistration,
-)
-from .pause_detector import PauseDetector
-from .recorder import SessionRecorder
-from .replayer import SessionReplayer
-from .state_manager import StateManager
-from .storage import Storage
-from .trend_tracker import TrendTracker
-from .webhook_manager import WebhookManager
-from .ws_manager import WebSocketManager
-
-logger = logging.getLogger(__name__)
 
 # Module-level references set by create_app()
 _state_manager: StateManager | None = None
@@ -126,7 +125,17 @@ def create_app(
     Returns:
         Configured FastAPI app instance.
     """
-    global _state_manager, _reader, _replayer, _recorder, _webhook_manager, _ws_manager, _pause_detector, _trend_tracker, _storage, _start_time
+    global \
+        _state_manager, \
+        _reader, \
+        _replayer, \
+        _recorder, \
+        _webhook_manager, \
+        _ws_manager, \
+        _pause_detector, \
+        _trend_tracker, \
+        _storage, \
+        _start_time
 
     _webhook_manager = WebhookManager()
     _ws_manager = WebSocketManager()
@@ -172,8 +181,11 @@ def create_app(
         _reader = None
     else:
         _reader = BCIReader(
-            state_manager=_state_manager, synthetic=synthetic, recorder=recorder,
-            classifier=classifier, pause_detector=_pause_detector,
+            state_manager=_state_manager,
+            synthetic=synthetic,
+            recorder=recorder,
+            classifier=classifier,
+            pause_detector=_pause_detector,
         )
 
     @asynccontextmanager
@@ -245,11 +257,9 @@ def create_app(
         """Return aggregated metrics + bucketed history for a time range."""
         storage_ = _require_storage()
         try:
-            return storage_.aggregate_by_range(
-                from_ms=from_ms, to_ms=to_ms, group_by=group_by
-            )
+            return storage_.aggregate_by_range(from_ms=from_ms, to_ms=to_ms, group_by=group_by)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
     @app.get("/metrics/focus-curve")
     def get_focus_curve(days: int = 7) -> dict:
@@ -263,9 +273,7 @@ def create_app(
 
     def _sweep_calibration_sessions() -> None:
         """Evict calibration sessions idle longer than the configured TTL."""
-        evicted = evict_stale_sessions(
-            _calibration_sessions, config.CALIBRATION_SESSION_TTL_S
-        )
+        evicted = evict_stale_sessions(_calibration_sessions, config.CALIBRATION_SESSION_TTL_S)
         if evicted:
             logger.info(
                 "Evicted %d stale calibration session(s): %s",
@@ -281,9 +289,7 @@ def create_app(
         if not user_id:
             raise HTTPException(status_code=400, detail="user_id is required")
         if user_id in _calibration_sessions:
-            logger.warning(
-                "Overwriting existing calibration session for user %s", user_id
-            )
+            logger.warning("Overwriting existing calibration session for user %s", user_id)
         session = CalibrationSession(user_id=user_id)
         _calibration_sessions[user_id] = session
         return {"user_id": user_id, "current_phase": None}
@@ -305,7 +311,7 @@ def create_app(
         try:
             cal_session.start_phase(phase)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
         return {"user_id": user_id, "current_phase": phase}
 
     @app.post("/calibration/finish")
@@ -330,9 +336,7 @@ def create_app(
         storage_ = _require_storage()
         baseline = storage_.get_baseline(user_id)
         if baseline is None:
-            raise HTTPException(
-                status_code=404, detail=f"No baseline for user {user_id}"
-            )
+            raise HTTPException(status_code=404, detail=f"No baseline for user {user_id}")
         return baseline
 
     # ─── Session metadata + event annotation API ────────────────────────
@@ -348,9 +352,7 @@ def create_app(
     def _require_session(storage_: Storage, session_id: str) -> dict:
         session = storage_.get_session(session_id)
         if session is None:
-            raise HTTPException(
-                status_code=404, detail=f"Session not found: {session_id}"
-            )
+            raise HTTPException(status_code=404, detail=f"Session not found: {session_id}")
         return session
 
     @app.get("/sessions/{session_id}/metadata")
@@ -375,9 +377,7 @@ def create_app(
     ) -> dict:
         storage_ = _require_storage()
         _require_session(storage_, session_id)
-        events = storage_.query_events(
-            session_id, from_ms=from_ms, to_ms=to_ms, event_type=type
-        )
+        events = storage_.query_events(session_id, from_ms=from_ms, to_ms=to_ms, event_type=type)
         return {"session_id": session_id, "events": events}
 
     @app.post("/sessions/{session_id}/events")
@@ -388,9 +388,7 @@ def create_app(
         storage_ = _require_storage()
         _require_session(storage_, session_id)
         if event.timestamp_unix_ms < 0:
-            raise HTTPException(
-                status_code=400, detail="timestamp_unix_ms must be non-negative"
-            )
+            raise HTTPException(status_code=400, detail="timestamp_unix_ms must be non-negative")
         storage_.insert_event(
             session_id,
             timestamp_ms=event.timestamp_unix_ms,
@@ -439,9 +437,7 @@ def create_app(
                 detail=f"channel_names length ({len(body.channel_names)}) "
                 f"does not match data channels ({data.shape[0]})",
             )
-        profile = compute_connectivity_profile(
-            data, body.channel_names, body.sample_rate
-        )
+        profile = compute_connectivity_profile(data, body.channel_names, body.sample_rate)
         return {"profile": profile}
 
     @app.post("/analyze/microstates")
@@ -457,7 +453,7 @@ def create_app(
             analyzer.fit(data)
             return analyzer.summarize(data)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
     @app.post("/preprocess/ica")
     def preprocess_ica(body: IcaInput) -> dict:
@@ -475,7 +471,7 @@ def create_app(
             denoiser.fit(data)
             cleaned = denoiser.transform(data)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
         return {
             "cleaned": cleaned.tolist(),
             "bad_components": denoiser.bad_components,
@@ -494,7 +490,7 @@ def create_app(
             denoiser.fit(data)
             cleaned = denoiser.transform(data)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
         return {"cleaned": cleaned.tolist()}
 
     @app.get("/dashboard", response_class=HTMLResponse)
@@ -502,8 +498,8 @@ def create_app(
         """Serve the real-time brain state dashboard (static HTML)."""
         try:
             html = _dashboard_path.read_text(encoding="utf-8")
-        except OSError:
-            raise HTTPException(status_code=404, detail="Dashboard not found")
+        except OSError as e:
+            raise HTTPException(status_code=404, detail="Dashboard not found") from e
         return HTMLResponse(content=html)
 
     @app.get("/state", response_model=StateResponse)

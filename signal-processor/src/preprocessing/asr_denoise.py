@@ -66,9 +66,7 @@ class ASRDenoiser:
         if data.size == 0:
             raise ValueError("Cannot fit ASR on empty data")
         if data.shape[1] < 4:
-            raise ValueError(
-                f"Need at least 4 samples to fit ASR, got {data.shape[1]}"
-            )
+            raise ValueError(f"Need at least 4 samples to fit ASR, got {data.shape[1]}")
 
         clean = _sanitize(data)
         n_samples = clean.shape[1]

@@ -5,8 +5,8 @@ stressed (moderate relaxation), not overloaded, and low attention
 variance (the "sustained" part).
 """
 
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.flow import compute_flow_probability
 
@@ -104,9 +104,7 @@ class TestFlowInvariants:
     def test_property_flow_always_bounded(
         self, attention, relaxation, cognitive_load, attention_variance
     ):
-        flow = compute_flow_probability(
-            attention, relaxation, cognitive_load, attention_variance
-        )
+        flow = compute_flow_probability(attention, relaxation, cognitive_load, attention_variance)
         assert 0.0 <= flow <= 1.0
 
     def test_handles_out_of_range_inputs_gracefully(self):

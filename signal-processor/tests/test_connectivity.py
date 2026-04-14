@@ -1,12 +1,11 @@
 """Tests for functional connectivity (coherence and phase-locking value)."""
 
 import numpy as np
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
-from src.connectivity import compute_coherence, compute_plv, compute_connectivity_profile
-
+from src.connectivity import compute_coherence, compute_connectivity_profile, compute_plv
 
 SAMPLE_RATE = 250
 
@@ -88,12 +87,14 @@ class TestPlv:
 class TestConnectivityProfile:
     def test_returns_named_network_pairs(self):
         # 4-channel data, labels F3 F4 P3 P4
-        data = np.vstack([
-            _sine(10),
-            _sine(10, phase=0.1),
-            _sine(10, phase=0.5),
-            _sine(10),
-        ])
+        data = np.vstack(
+            [
+                _sine(10),
+                _sine(10, phase=0.1),
+                _sine(10, phase=0.5),
+                _sine(10),
+            ]
+        )
         channel_names = ["F3", "F4", "P3", "P4"]
         profile = compute_connectivity_profile(data, channel_names, SAMPLE_RATE)
         # Should have keys for known network pairs
@@ -122,16 +123,20 @@ class TestPropertyBased:
             dtype=np.float64,
             shape=st.integers(min_value=100, max_value=500),
             elements=st.floats(
-                min_value=-100.0, max_value=100.0,
-                allow_nan=False, allow_infinity=False,
+                min_value=-100.0,
+                max_value=100.0,
+                allow_nan=False,
+                allow_infinity=False,
             ),
         ),
         b=arrays(
             dtype=np.float64,
             shape=st.integers(min_value=100, max_value=500),
             elements=st.floats(
-                min_value=-100.0, max_value=100.0,
-                allow_nan=False, allow_infinity=False,
+                min_value=-100.0,
+                max_value=100.0,
+                allow_nan=False,
+                allow_infinity=False,
             ),
         ),
     )
@@ -148,8 +153,10 @@ class TestPropertyBased:
             dtype=np.float64,
             shape=st.integers(min_value=100, max_value=500),
             elements=st.floats(
-                min_value=-100.0, max_value=100.0,
-                allow_nan=False, allow_infinity=False,
+                min_value=-100.0,
+                max_value=100.0,
+                allow_nan=False,
+                allow_infinity=False,
             ),
         ),
     )

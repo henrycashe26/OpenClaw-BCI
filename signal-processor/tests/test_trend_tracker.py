@@ -83,9 +83,7 @@ class TestTrendTrackerAverages:
         now = int(time.time() * 1000)
         # Add 5 samples with attention 0.8 each, within the 1-minute window
         for i in range(5):
-            tracker.update(
-                _make_state(attention=0.8, timestamp_unix_ms=now - i * 100)
-            )
+            tracker.update(_make_state(attention=0.8, timestamp_unix_ms=now - i * 100))
         snap = tracker.get_trend()
         assert snap.attention_avg_1m == pytest.approx(0.8, abs=0.001)
         assert snap.attention_avg_10m == pytest.approx(0.8, abs=0.001)
@@ -94,9 +92,7 @@ class TestTrendTrackerAverages:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(10):
-            tracker.update(
-                _make_state(cognitive_load=0.5, timestamp_unix_ms=now - i * 100)
-            )
+            tracker.update(_make_state(cognitive_load=0.5, timestamp_unix_ms=now - i * 100))
         snap = tracker.get_trend()
         assert snap.cognitive_load_avg_1m == pytest.approx(0.5, abs=0.001)
 
@@ -105,9 +101,7 @@ class TestTrendTrackerAverages:
         now = int(time.time() * 1000)
         # Attention values: 0.2, 0.4, 0.6, 0.8 -> mean 0.5
         for i, attn in enumerate([0.2, 0.4, 0.6, 0.8]):
-            tracker.update(
-                _make_state(attention=attn, timestamp_unix_ms=now - i * 100)
-            )
+            tracker.update(_make_state(attention=attn, timestamp_unix_ms=now - i * 100))
         snap = tracker.get_trend()
         assert snap.attention_avg_1m == pytest.approx(0.5, abs=0.001)
 
@@ -116,10 +110,14 @@ class TestTrendTrackerFatigueScore:
     def test_fatigue_score_in_unit_interval_for_any_input(self):
         tracker = TrendTracker()
         now = int(time.time() * 1000)
-        tracker.update(_make_state(
-            attention=0.1, relaxation=0.0, cognitive_load=1.0,
-            timestamp_unix_ms=now,
-        ))
+        tracker.update(
+            _make_state(
+                attention=0.1,
+                relaxation=0.0,
+                cognitive_load=1.0,
+                timestamp_unix_ms=now,
+            )
+        )
         snap = tracker.get_trend()
         assert 0.0 <= snap.fatigue_score <= 1.0
 
@@ -127,10 +125,14 @@ class TestTrendTrackerFatigueScore:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(20):
-            tracker.update(_make_state(
-                attention=0.9, relaxation=0.6, cognitive_load=0.2,
-                timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.9,
+                    relaxation=0.6,
+                    cognitive_load=0.2,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.fatigue_score < 0.4
 
@@ -138,10 +140,14 @@ class TestTrendTrackerFatigueScore:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(20):
-            tracker.update(_make_state(
-                attention=0.15, relaxation=0.2, cognitive_load=0.85,
-                timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.15,
+                    relaxation=0.2,
+                    cognitive_load=0.85,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.fatigue_score > 0.6
 
@@ -158,14 +164,20 @@ class TestTrendTrackerDirection:
         now = int(time.time() * 1000)
         # Old samples with low attention
         for i in range(10):
-            tracker.update(_make_state(
-                attention=0.3, timestamp_unix_ms=now - (500 * 1000) + i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.3,
+                    timestamp_unix_ms=now - (500 * 1000) + i * 100,
+                )
+            )
         # Recent samples with high attention
         for i in range(10):
-            tracker.update(_make_state(
-                attention=0.9, timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.9,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.fatigue_trend == "improving"
 
@@ -173,13 +185,19 @@ class TestTrendTrackerDirection:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(10):
-            tracker.update(_make_state(
-                attention=0.9, timestamp_unix_ms=now - (500 * 1000) + i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.9,
+                    timestamp_unix_ms=now - (500 * 1000) + i * 100,
+                )
+            )
         for i in range(10):
-            tracker.update(_make_state(
-                attention=0.3, timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.3,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.fatigue_trend == "worsening"
 
@@ -187,9 +205,12 @@ class TestTrendTrackerDirection:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(20):
-            tracker.update(_make_state(
-                attention=0.7, timestamp_unix_ms=now - (i * 10_000),
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.7,
+                    timestamp_unix_ms=now - (i * 10_000),
+                )
+            )
         snap = tracker.get_trend()
         assert snap.fatigue_trend == "stable"
 
@@ -278,10 +299,14 @@ class TestTrendTrackerFlowProbability:
         now = int(time.time() * 1000)
         # 20 samples with sustained high attention and moderate relaxation
         for i in range(20):
-            tracker.update(_make_state(
-                attention=0.85, relaxation=0.5, cognitive_load=0.4,
-                timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.85,
+                    relaxation=0.5,
+                    cognitive_load=0.4,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.flow_probability > 0.55
 
@@ -291,10 +316,14 @@ class TestTrendTrackerFlowProbability:
         # High average attention but wildly oscillating
         oscillating = [0.95, 0.2, 0.9, 0.15, 0.85, 0.25, 0.9, 0.2, 0.85, 0.3]
         for i, attn in enumerate(oscillating):
-            tracker.update(_make_state(
-                attention=attn, relaxation=0.5, cognitive_load=0.4,
-                timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=attn,
+                    relaxation=0.5,
+                    cognitive_load=0.4,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert snap.flow_probability < 0.4
 
@@ -302,8 +331,11 @@ class TestTrendTrackerFlowProbability:
         tracker = TrendTracker()
         now = int(time.time() * 1000)
         for i in range(5):
-            tracker.update(_make_state(
-                attention=0.7, timestamp_unix_ms=now - i * 100,
-            ))
+            tracker.update(
+                _make_state(
+                    attention=0.7,
+                    timestamp_unix_ms=now - i * 100,
+                )
+            )
         snap = tracker.get_trend()
         assert 0.0 <= snap.flow_probability <= 1.0

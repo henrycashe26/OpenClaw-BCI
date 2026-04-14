@@ -4,14 +4,12 @@ Covers jaw clench detection, drowsiness detection, headset removal,
 resume logic, cooldown behavior, and PauseEvent structure.
 """
 
-import time
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
 from src.pause_detector import PauseDetector, PauseEvent
-
 
 SAMPLE_RATE = 250
 
@@ -211,7 +209,7 @@ class TestDrowsinessDetection:
         calm = _low_gamma_signal()
 
         result = None
-        for i in range(25):
+        for _i in range(25):
             result = detector.update(
                 eeg_data=calm,
                 band_powers=_drowsy_band_powers(),
@@ -270,7 +268,7 @@ class TestHeadsetRemovalDetection:
         calm = _low_gamma_signal()
 
         result = None
-        for i in range(12):
+        for _i in range(12):
             result = detector.update(
                 eeg_data=calm,
                 band_powers=_default_band_powers(),
@@ -488,7 +486,7 @@ class TestCheckDrowsinessDirectly:
     def test_check_drowsiness_triggers_at_window_size(self):
         """check_drowsiness should trigger once window is full of low attention."""
         detector = PauseDetector()
-        for i in range(20):
+        for _i in range(20):
             result = detector.check_drowsiness(_drowsy_band_powers(), 0.1)
         assert result is True
 
@@ -504,6 +502,6 @@ class TestCheckHeadsetRemovedDirectly:
     def test_check_headset_removed_triggers_at_window_size(self):
         """check_headset_removed triggers once window is full of zero quality."""
         detector = PauseDetector()
-        for i in range(8):
+        for _i in range(8):
             result = detector.check_headset_removed(0.0)
         assert result is True

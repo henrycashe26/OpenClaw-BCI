@@ -9,9 +9,7 @@ HOST: str = os.environ.get("BCI_HOST", "127.0.0.1")
 # CORS: comma-separated list of allowed origins. Default blocks cross-origin.
 # Set to "*" to allow any origin (only safe for localhost deployments).
 CORS_ORIGINS: list[str] = [
-    o.strip()
-    for o in os.environ.get("BCI_CORS_ORIGINS", "").split(",")
-    if o.strip()
+    o.strip() for o in os.environ.get("BCI_CORS_ORIGINS", "").split(",") if o.strip()
 ]
 
 # DSP
@@ -32,9 +30,13 @@ CLENCH_THRESHOLD_FACTOR: float = float(os.environ.get("BCI_CLENCH_THRESHOLD_FACT
 CLENCH_WINDOW_S: float = float(os.environ.get("BCI_CLENCH_WINDOW_S", "2.0"))
 CLENCH_MIN_DURATION_MS: int = int(os.environ.get("BCI_CLENCH_MIN_DURATION_MS", "100"))
 DROWSINESS_WINDOW_SIZE: int = int(os.environ.get("BCI_DROWSINESS_WINDOW_SIZE", "20"))
-DROWSINESS_ATTENTION_THRESHOLD: float = float(os.environ.get("BCI_DROWSINESS_ATTENTION_THRESHOLD", "0.25"))
+DROWSINESS_ATTENTION_THRESHOLD: float = float(
+    os.environ.get("BCI_DROWSINESS_ATTENTION_THRESHOLD", "0.25")
+)
 HEADSET_REMOVED_WINDOW_SIZE: int = int(os.environ.get("BCI_HEADSET_REMOVED_WINDOW_SIZE", "8"))
-HEADSET_REMOVED_QUALITY_THRESHOLD: float = float(os.environ.get("BCI_HEADSET_REMOVED_QUALITY_THRESHOLD", "0.05"))
+HEADSET_REMOVED_QUALITY_THRESHOLD: float = float(
+    os.environ.get("BCI_HEADSET_REMOVED_QUALITY_THRESHOLD", "0.05")
+)
 
 # ML Classifier
 MODEL_PATH: str | None = os.environ.get("BCI_MODEL_PATH", None)
@@ -47,13 +49,9 @@ WEBHOOK_TIMEOUT_S: int = int(os.environ.get("BCI_WEBHOOK_TIMEOUT_S", "5"))
 WS_HEARTBEAT_INTERVAL_S: int = int(os.environ.get("BCI_WS_HEARTBEAT_INTERVAL_S", "30"))
 
 # Persistence (Phase 2 features)
-ENABLE_PERSISTENCE: bool = (
-    os.environ.get("BCI_ENABLE_PERSISTENCE", "false").lower() == "true"
-)
+ENABLE_PERSISTENCE: bool = os.environ.get("BCI_ENABLE_PERSISTENCE", "false").lower() == "true"
 DB_PATH: str = os.environ.get("BCI_DB_PATH", "./bci_data.db")
 
 # Calibration session TTL (seconds). Sessions older than this are evicted
 # during the periodic cleanup sweep.
-CALIBRATION_SESSION_TTL_S: int = int(
-    os.environ.get("BCI_CALIBRATION_SESSION_TTL_S", "3600")
-)
+CALIBRATION_SESSION_TTL_S: int = int(os.environ.get("BCI_CALIBRATION_SESSION_TTL_S", "3600"))

@@ -38,9 +38,7 @@ class CalibrationSession:
         self.user_id = user_id
         self._lock = threading.Lock()
         self._current_phase: str | None = None
-        self._samples: dict[str, list[dict[str, Any]]] = {
-            phase: [] for phase in VALID_PHASES
-        }
+        self._samples: dict[str, list[dict[str, Any]]] = {phase: [] for phase in VALID_PHASES}
         self._last_activity_ms: int = int(time.time() * 1000)
 
     @property
@@ -59,9 +57,7 @@ class CalibrationSession:
             ValueError: if `phase` is not one of VALID_PHASES.
         """
         if phase not in VALID_PHASES:
-            raise ValueError(
-                f"Unknown calibration phase: {phase!r}. Valid: {VALID_PHASES}"
-            )
+            raise ValueError(f"Unknown calibration phase: {phase!r}. Valid: {VALID_PHASES}")
         with self._lock:
             self._current_phase = phase
             self._touch()
@@ -126,9 +122,7 @@ def evict_stale_sessions(
     cutoff_ms = now_ms - ttl_seconds * 1000
 
     stale = [
-        user_id
-        for user_id, session in sessions.items()
-        if session.last_activity_ms < cutoff_ms
+        user_id for user_id, session in sessions.items() if session.last_activity_ms < cutoff_ms
     ]
     for user_id in stale:
         sessions.pop(user_id, None)

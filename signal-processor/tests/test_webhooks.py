@@ -9,13 +9,11 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.server import create_app
 from src.state_manager import StateManager
 from src.webhook_manager import WebhookManager
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -163,9 +161,7 @@ class TestWebhookEndpoints:
 
     def test_delete_webhook(self):
         client, sm, wm = _make_test_app()
-        wh_id = client.post(
-            "/webhooks", json={"url": "http://example.com/hook"}
-        ).json()["id"]
+        wh_id = client.post("/webhooks", json={"url": "http://example.com/hook"}).json()["id"]
 
         resp = client.delete(f"/webhooks/{wh_id}")
         assert resp.status_code == 200
@@ -290,9 +286,7 @@ class TestWebhookDelivery:
         receiver.start()
         try:
             client, sm, wm = _make_test_app()
-            wm.register(
-                url=receiver.url, filters={"score_below": {"attention": 0.5}}
-            )
+            wm.register(url=receiver.url, filters={"score_below": {"attention": 0.5}})
 
             sm.update_state(_sample_bci_state(primary="focused", attention=0.8))
             # Transition with low attention
@@ -309,9 +303,7 @@ class TestWebhookDelivery:
         receiver.start()
         try:
             client, sm, wm = _make_test_app()
-            wm.register(
-                url=receiver.url, filters={"score_below": {"attention": 0.5}}
-            )
+            wm.register(url=receiver.url, filters={"score_below": {"attention": 0.5}})
 
             sm.update_state(_sample_bci_state(primary="focused", attention=0.8))
             # Transition but attention is still above threshold
@@ -328,9 +320,7 @@ class TestWebhookDelivery:
         receiver.start()
         try:
             client, sm, wm = _make_test_app()
-            wm.register(
-                url=receiver.url, filters={"score_above": {"relaxation": 0.6}}
-            )
+            wm.register(url=receiver.url, filters={"score_above": {"relaxation": 0.6}})
 
             sm.update_state(_sample_bci_state(primary="focused", relaxation=0.2))
             sm.update_state(_sample_bci_state(primary="relaxed", relaxation=0.8))

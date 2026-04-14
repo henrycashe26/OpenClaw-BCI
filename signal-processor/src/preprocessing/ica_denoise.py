@@ -40,7 +40,7 @@ def _kurtosis(x: np.ndarray) -> float:
     if std < 1e-12:
         return 0.0
     z = (x - mean) / std
-    return float(np.mean(z ** 4) - 3.0)
+    return float(np.mean(z**4) - 3.0)
 
 
 class ICADenoiser:
@@ -90,8 +90,7 @@ class ICADenoiser:
             raise ValueError("Cannot fit ICA on empty data")
         if data.shape[1] < max(self.n_components, 4):
             raise ValueError(
-                f"Need at least {max(self.n_components, 4)} samples to fit ICA, "
-                f"got {data.shape[1]}"
+                f"Need at least {max(self.n_components, 4)} samples to fit ICA, got {data.shape[1]}"
             )
 
         from sklearn.decomposition import FastICA

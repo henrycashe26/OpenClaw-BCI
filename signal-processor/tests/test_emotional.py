@@ -1,8 +1,7 @@
 """Tests for emotional valence and arousal computation."""
 
-import numpy as np
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.dsp import compute_arousal, compute_valence
 

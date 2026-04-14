@@ -32,6 +32,7 @@ class BandPowers(BaseModel):
 
 class PauseEventModel(BaseModel):
     """Represents a detected pause trigger."""
+
     pause_type: str  # "deliberate" | "automatic"
     trigger: str  # "jaw_clench" | "drowsiness" | "headset_removed"
     confidence: float = Field(ge=0, le=1)
@@ -41,6 +42,7 @@ class PauseEventModel(BaseModel):
 
 class ResumeEventModel(BaseModel):
     """Represents a resume from paused state."""
+
     timestamp_unix_ms: int
     reason: str
 
@@ -52,6 +54,7 @@ class BCIStateModel(BaseModel):
     required field. pause_event and resume_event are only present when
     the pause detector fires, so they remain optional.
     """
+
     timestamp_unix_ms: int
     session_id: str = Field(max_length=128)
     device_id: str = Field(max_length=128)
@@ -68,6 +71,7 @@ class BCIStateModel(BaseModel):
 
 class WebhookFilter(BaseModel):
     """Filter criteria for webhook notifications."""
+
     state_is: str | None = None
     score_below: dict[str, float] | None = None
     score_above: dict[str, float] | None = None
@@ -75,12 +79,14 @@ class WebhookFilter(BaseModel):
 
 class WebhookRegistration(BaseModel):
     """Request body for registering a webhook."""
+
     url: str
     filters: WebhookFilter | None = None
 
 
 class WebhookInfo(BaseModel):
     """Info about a registered webhook."""
+
     id: str
     url: str
     filters: WebhookFilter | None = None
@@ -89,6 +95,7 @@ class WebhookInfo(BaseModel):
 
 class WebhookEvent(BaseModel):
     """Payload sent to webhook endpoints."""
+
     event: str
     previous_state: str
     new_state: str
@@ -98,6 +105,7 @@ class WebhookEvent(BaseModel):
 
 class StateResponse(BaseModel):
     """Matches state_server_api.schema.json#/definitions/state_response."""
+
     available: bool
     timestamp_unix_ms: int
     bci_state: BCIStateModel | None = None
@@ -106,6 +114,7 @@ class StateResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     """Matches state_server_api.schema.json#/definitions/health_response."""
+
     status: str  # "ok" | "degraded" | "no_signal"
     uptime_seconds: float
     device_connected: bool = False

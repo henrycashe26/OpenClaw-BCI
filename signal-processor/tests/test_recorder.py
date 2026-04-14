@@ -4,7 +4,6 @@ Verifies JSONL recording lifecycle: start, record, stop, and thread safety.
 """
 
 import json
-import os
 import threading
 import time
 
@@ -68,7 +67,7 @@ class TestRecording:
         count = rec.stop()
         assert count == 2
 
-        with open(tmp_jsonl, "r", encoding="utf-8") as f:
+        with open(tmp_jsonl, encoding="utf-8") as f:
             lines = f.readlines()
         assert len(lines) == 2
         for line in lines:
@@ -103,7 +102,7 @@ class TestRecordAfterStop:
         rec.stop()
         rec.record(_make_bci_state("after"))
         # Only the 'before' record should be in the file
-        with open(tmp_jsonl, "r", encoding="utf-8") as f:
+        with open(tmp_jsonl, encoding="utf-8") as f:
             lines = f.readlines()
         assert len(lines) == 1
         assert json.loads(lines[0])["state"]["primary"] == "before"
@@ -143,7 +142,7 @@ class TestRecorderThreadSafety:
         assert count == 200
 
         # Every line should be valid JSON
-        with open(tmp_jsonl, "r", encoding="utf-8") as f:
+        with open(tmp_jsonl, encoding="utf-8") as f:
             lines = f.readlines()
         assert len(lines) == 200
         for line in lines:

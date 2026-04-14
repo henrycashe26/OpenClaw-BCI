@@ -49,8 +49,13 @@ class TestFullPipeline:
 
             # Validate state classification
             assert bci["state"]["primary"] in {
-                "focused", "relaxed", "stressed", "drowsy",
-                "meditative", "active", "unknown",
+                "focused",
+                "relaxed",
+                "stressed",
+                "drowsy",
+                "meditative",
+                "active",
+                "unknown",
             }
             assert 0.0 <= bci["state"]["confidence"] <= 1.0
 

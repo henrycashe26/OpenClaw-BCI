@@ -5,14 +5,13 @@ import json
 import joblib
 import numpy as np
 import pytest
-from unittest.mock import patch
 
-from src.train_model import load_sessions, train_and_save, FEATURE_NAMES, VALID_STATES
-
+from src.train_model import FEATURE_NAMES, VALID_STATES, load_sessions, train_and_save
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_record(
     primary: str = "focused",
@@ -23,7 +22,11 @@ def _make_record(
     """Build a single JSONL record matching SessionRecorder output."""
     if band_powers is None:
         band_powers = {
-            "delta": 0.1, "theta": 0.2, "alpha": 0.3, "beta": 0.4, "gamma": 0.05,
+            "delta": 0.1,
+            "theta": 0.2,
+            "alpha": 0.3,
+            "beta": 0.4,
+            "gamma": 0.05,
         }
     if scores is None:
         scores = {"attention": 0.7, "relaxation": 0.3, "cognitive_load": 0.5}
@@ -46,6 +49,7 @@ def _write_jsonl(path, records: list[dict]) -> None:
 # Constants
 # ---------------------------------------------------------------------------
 
+
 class TestConstants:
     def test_valid_states_contains_expected(self):
         """VALID_STATES should contain the six known brain states."""
@@ -65,6 +69,7 @@ class TestConstants:
 # ---------------------------------------------------------------------------
 # load_sessions
 # ---------------------------------------------------------------------------
+
 
 class TestLoadSessions:
     def test_valid_jsonl_returns_correct_shapes(self, tmp_path):
@@ -161,6 +166,7 @@ class TestLoadSessions:
 # ---------------------------------------------------------------------------
 # train_and_save
 # ---------------------------------------------------------------------------
+
 
 class TestTrainAndSave:
     def test_trains_and_saves_loadable_model(self, tmp_path):

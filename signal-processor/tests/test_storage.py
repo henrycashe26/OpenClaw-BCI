@@ -1,7 +1,5 @@
 """Tests for the SQLite persistence layer."""
 
-import json
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,7 +30,11 @@ def _sample_state(
             "cognitive_load": 0.5,
         },
         "band_powers": {
-            "delta": 1.0, "theta": 2.0, "alpha": 3.0, "beta": 4.0, "gamma": 0.5,
+            "delta": 1.0,
+            "theta": 2.0,
+            "alpha": 3.0,
+            "beta": 4.0,
+            "gamma": 0.5,
         },
         "signal_quality": 0.9,
     }
@@ -133,7 +135,11 @@ class TestStateSamples:
         assert row["cognitive_load"] == pytest.approx(0.5)
         assert row["signal_quality"] == pytest.approx(0.9)
         assert row["band_powers"] == {
-            "delta": 1.0, "theta": 2.0, "alpha": 3.0, "beta": 4.0, "gamma": 0.5,
+            "delta": 1.0,
+            "theta": 2.0,
+            "alpha": 3.0,
+            "beta": 4.0,
+            "gamma": 0.5,
         }
 
     def test_handles_missing_optional_fields(self, storage):
@@ -149,7 +155,9 @@ class TestEvents:
     def test_insert_and_query_event(self, storage):
         storage.create_session("sess1", "device1")
         storage.insert_event(
-            "sess1", timestamp_ms=1000, event_type="task_start",
+            "sess1",
+            timestamp_ms=1000,
+            event_type="task_start",
             payload={"task": "debugging"},
         )
         events = storage.query_events("sess1")
@@ -212,9 +220,7 @@ class TestConcurrency:
         def worker(start: int, n: int):
             try:
                 for i in range(n):
-                    storage.insert_state_sample(
-                        "sess1", _sample_state(timestamp_ms=start + i)
-                    )
+                    storage.insert_state_sample("sess1", _sample_state(timestamp_ms=start + i))
             except Exception as e:
                 errors.append(e)
 

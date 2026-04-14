@@ -15,7 +15,8 @@ import csv
 import json
 import logging
 import sys
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ def _iter_session(file_path: str) -> Iterator[dict[str, Any]]:
     Yields:
         One BCIState dict per non-empty line.
     """
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(file_path, encoding="utf-8") as f:
         for line_num, line in enumerate(f, 1):
             line = line.strip()
             if not line:
@@ -191,24 +192,32 @@ def export_edf(jsonl_path: str, output_path: str) -> int:
         signal_headers = []
         for label in EDF_SIGNAL_LABELS:
             # Band powers can exceed 1, scores are 0-1
-            is_score = label in {"attention", "relaxation", "cognitive_load",
-                                 "signal_quality", "artifact_prob"}
+            is_score = label in {
+                "attention",
+                "relaxation",
+                "cognitive_load",
+                "signal_quality",
+                "artifact_prob",
+            }
             # EDF+ physical_max field is limited to 8 chars in the header.
             # Use 99999.9 for band powers so it fits as "99999.90".
-            signal_headers.append({
-                "label": label,
-                "dimension": "uV^2/Hz" if not is_score else "",
-                "sample_frequency": sample_rate,
-                "physical_min": 0.0,
-                "physical_max": 1.0 if is_score else 99999.9,
-                "digital_min": -32768,
-                "digital_max": 32767,
-                "transducer": "",
-                "prefilter": "",
-            })
+            signal_headers.append(
+                {
+                    "label": label,
+                    "dimension": "uV^2/Hz" if not is_score else "",
+                    "sample_frequency": sample_rate,
+                    "physical_min": 0.0,
+                    "physical_max": 1.0 if is_score else 99999.9,
+                    "digital_min": -32768,
+                    "digital_max": 32767,
+                    "transducer": "",
+                    "prefilter": "",
+                }
+            )
         writer.setSignalHeaders(signal_headers)
 
         import numpy as np  # numpy is a main dependency
+
         writer.writeSamples([np.array(s, dtype=np.float64) for s in signals])
 
         for onset, duration, description in annotations:
@@ -218,7 +227,9 @@ def export_edf(jsonl_path: str, output_path: str) -> int:
 
     logger.info(
         "Wrote EDF+ file with %d samples at %d Hz to %s",
-        n_samples, sample_rate, output_path,
+        n_samples,
+        sample_rate,
+        output_path,
     )
     return n_samples
 

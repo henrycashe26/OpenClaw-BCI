@@ -14,9 +14,9 @@ Invariants tested:
 """
 
 import numpy as np
-import pytest
-from hypothesis import assume, given, settings, strategies as st
-from hypothesis.extra.numpy import arrays, array_shapes
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.numpy import array_shapes, arrays
 
 from src.dsp import (
     assess_signal_quality,
@@ -45,13 +45,15 @@ eeg_data_2d = arrays(
 ).filter(lambda a: a.shape[1] >= 4)
 
 # Band-power dict with arbitrary non-negative values
-band_powers_strategy = st.fixed_dictionaries({
-    "delta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
-    "theta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
-    "alpha": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
-    "beta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
-    "gamma": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
-})
+band_powers_strategy = st.fixed_dictionaries(
+    {
+        "delta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
+        "theta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
+        "alpha": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
+        "beta": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
+        "gamma": st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False),
+    }
+)
 
 # Arrays that may contain NaN/Inf (hypothesis disallows nan+bounds together,
 # so we use unbounded floats but only generate at most a few values to stay fast).
@@ -109,7 +111,7 @@ class TestBandPowerInvariants:
     @settings(max_examples=30, deadline=None)
     def test_multichannel_band_powers_are_non_negative(self, data):
         result = compute_band_powers(data, sample_rate=250)
-        for band, power in result.items():
+        for _band, power in result.items():
             assert power >= 0.0
             assert np.isfinite(power)
 
