@@ -52,8 +52,3 @@ logs/
 *.db-journal
 *.db-wal
 *.db-shm
-
-# Internal development files
-CLAUDE.md
-docs/high-level-changes.md
-docs/task-breakdown.md

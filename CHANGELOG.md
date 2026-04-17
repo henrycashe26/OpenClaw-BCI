@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Phase 1 (Adaptive AI): 6 features
   - `TrendTracker` rolling-window aggregator with fatigue score and trend direction (`GET /trend`)
-  - `complexity.py`: sample entropy, Hurst exponent, Lempel-Ziv complexity via antropy
+  - `complexity.py`: sample entropy, Hurst (DFA), Lempel-Ziv complexity in pure numpy
   - `flow.py::compute_flow_probability` and `flow_probability` field on `TrendSnapshot`
   - Adaptive LLM temperature and response length in the TypeScript plugin (`deriveLLMConfig`)
   - Emotional valence and arousal via frontal alpha asymmetry with degraded fallback
-  - Signal complexity metrics (sample entropy, Hurst, Lempel-Ziv) via the optional antropy dep
+  - Signal complexity metrics (sample entropy, Hurst, Lempel-Ziv) as pure-numpy implementations
 - Phase 2 (Persistence & Personalization): 5 features
   - `Storage` class: SQLite-backed persistence with WAL mode, tables for sessions, state_samples, events, calibration_baselines
   - `POST /sessions/{id}/metadata` and `POST /sessions/{id}/events` for context tagging
@@ -54,6 +54,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer than the configured TTL on every calibration endpoint invocation.
 - Schema drift: `band_powers` is always produced by `brainflow_reader.py`, so it is now
   marked required in both the Pydantic model and the JSON schema.
+- `test_complexity.py`: four tests asserted non-zero outputs that the antropy-backed
+  implementation could not deliver when the (unlisted) `antropy` extra was absent.
+  Replaced with pure-numpy Richman-Moorman SE, DFA, and LZ76 so the suite runs without
+  heavy JIT dependencies.
+- `openclaw-plugin` CI install failed on npm >= 7 because the `openclaw` peer was
+  auto-resolved from the public registry where it is not published. Marked the peer
+  optional via `peerDependenciesMeta`, and added an ambient `.d.ts` so `tsc --noEmit`
+  resolves the `openclaw` import against a typed surface instead of the JS stub.
 
 ## [0.1.0] - 2026-04-12
 
