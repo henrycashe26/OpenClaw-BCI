@@ -1,10 +1,17 @@
-# BCI-to-OpenClaw Integration
+# OpenClaw-BCI
+
+**LLMs that adapt in real time to your brain state.** Your EEG is sampled 250 times a second, distilled into a live "focused / stressed / drowsy / flow" signal, and injected straight into the agent's prompt — so the model can shorten its reply when you fade, slow down when you're overloaded, or pause when you clench your jaw.
 
 [![CI](https://github.com/henrycashe26/openclaw-bci/actions/workflows/ci.yml/badge.svg)](https://github.com/henrycashe26/openclaw-bci/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Node.js 20.19+](https://img.shields.io/badge/node-20.19%2B-green)
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-Connects Galea BCI hardware (via BrainFlow SDK) to the OpenClaw AI agent platform for real-time brain-state-aware AI interactions.
+![Live dashboard demo](docs/assets/dashboard-demo.gif)
+
+> **No hardware? Still works.** Synthetic-board mode boots in ~5 seconds — `docker compose up --build` and you have a live dashboard at `http://localhost:7680/dashboard`.
+
+Runs on any of the 200+ EEG boards supported by [BrainFlow](https://brainflow.org/) (Galea, OpenBCI Cyton/Ganglion, Muse, Neurosity Crown, Emotiv, FreeEEG32, ...).
 
 ## Features
 
