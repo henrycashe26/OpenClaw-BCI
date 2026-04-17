@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/henrycashe26/openclaw-bci/actions/workflows/ci.yml/badge.svg)](https://github.com/henrycashe26/openclaw-bci/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-![Node.js 18+](https://img.shields.io/badge/node-18%2B-green)
+![Node.js 20.19+](https://img.shields.io/badge/node-20.19%2B-green)
 
 Connects Galea BCI hardware (via BrainFlow SDK) to the OpenClaw AI agent platform for real-time brain-state-aware AI interactions.
 
@@ -35,7 +35,7 @@ See [docs/architecture.md](docs/architecture.md) for full details.
 ## Prerequisites
 
 - Python 3.10+
-- Node.js 18+
+- Node.js 20.19+
 - pip and npm
 
 ## Quick Start

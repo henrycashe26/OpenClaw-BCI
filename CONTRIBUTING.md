@@ -5,7 +5,7 @@
 **Prerequisites:**
 
 - Python 3.10+
-- Node.js 18+
+- Node.js 20.19+ (vitest 4 requirement)
 - Git
 
 **Setup:**
