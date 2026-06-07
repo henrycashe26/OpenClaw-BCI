@@ -27,7 +27,7 @@ jobs:
         run: pytest -v -m "not benchmark" --cov=src --cov-report=xml --cov-report=term --cov-fail-under=75
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.12'
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: signal-processor/coverage.xml
           flags: python
